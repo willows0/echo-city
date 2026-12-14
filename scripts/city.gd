@@ -33,6 +33,10 @@ var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var day_time := 16.0
 var started := false
+var pedestrians: Array[Dictionary] = []
+var facade_material: ShaderMaterial
+var road_material: ShaderMaterial
+var pavement_material: ShaderMaterial
 var windows: MultiMeshInstance3D
 var window_transforms: Array[Transform3D] = []
 
@@ -130,6 +134,19 @@ func create_world() -> void:
 	sun.shadow_enabled=not OS.has_feature("web")
 	sun.directional_shadow_max_distance=65.0
 	add_child(sun)
+	var surface_shader:=preload("res://shaders/urban_surface.gdshader")
+	facade_material=ShaderMaterial.new()
+	facade_material.shader=surface_shader
+	facade_material.set_shader_parameter("tint",Color("a59e90"))
+	facade_material.set_shader_parameter("surface_type",2)
+	road_material=ShaderMaterial.new()
+	road_material.shader=surface_shader
+	road_material.set_shader_parameter("tint",Color("55595e"))
+	road_material.set_shader_parameter("surface_type",0)
+	pavement_material=ShaderMaterial.new()
+	pavement_material.shader=surface_shader
+	pavement_material.set_shader_parameter("tint",Color("a5a29b"))
+	pavement_material.set_shader_parameter("surface_type",1)
 	var ground:=block(Vector3(0,-0.25,-15),Vector3(156,0.5,160),Color("4b4d50"),true)
 	# Original procedural asphalt, small grain, no external assets.
 	var noise:=FastNoiseLite.new()
@@ -145,8 +162,7 @@ func create_world() -> void:
 	asphalt.albedo_texture=tex
 	asphalt.uv1_scale=Vector3(75,75,1)
 	asphalt.roughness=0.97
-	if not OS.has_feature("web"):
-		ground.material_override=asphalt
+	ground.material_override=road_material
 	for x in [-60,-30,0,30,60]:
 		for z in range(-85,63,5):
 			block(Vector3(x,0.012,z),Vector3(0.12,0.02,2.1),Color("c4c3b9"))
@@ -155,7 +171,8 @@ func create_world() -> void:
 			block(Vector3(x,0.014,z),Vector3(2.1,0.02,0.12),Color("c4c3b9"))
 	for x in [-45,-15,15,45]:
 		for z in [-75,-45,-15,15,45]:
-			block(Vector3(x,0.055,z),Vector3(23,0.11,23),Color("aaa8a1"),true)
+			var pavement:=block(Vector3(x,0.055,z),Vector3(23,0.11,23),Color("aaa8a1"),true)
+			pavement.material_override=pavement_material
 			for dx in [-5.7,5.7]:
 				for dz in [-5.7,5.7]:
 					if abs(x)==15 and z==-15 and dx*x<0 and dz<0:
@@ -193,8 +210,11 @@ func create_world() -> void:
 		var npc:=Node3D.new()
 		npc.position=Vector3([-60,-30,0,30,60][i%5]+3,0,-80+i*11)
 		add_child(npc)
-		Human.build(npc,Color.from_hsv(rng.randf(),0.20,0.53))
+		var rig:=Human.build(npc,Color.from_hsv(rng.randf(),0.20,0.53))
+		var origin:=npc.position
+		pedestrians.append({"node":npc,"rig":rig,"origin":origin,"phase":float(i)*0.31})
 	street_details()
+	street_upgrade()
 	# Batch windows: one mesh submission instead of thousands of nodes.
 	windows=MultiMeshInstance3D.new()
 	var mm:=MultiMesh.new()
@@ -219,7 +239,13 @@ func building(p:Vector3) -> void:
 	var h:=float(floors)*3.1
 	var w:=rng.randf_range(7.5,9.0)
 	var palette:=[Color("969a98"),Color("b8ad99"),Color("8d969b"),Color("b1a59c")]
-	block(p+Vector3(0,h/2,0),Vector3(w,h,w),palette[rng.randi_range(0,3)],true)
+	var tint:Color=palette[rng.randi_range(0,3)]
+	var facade:=block(p+Vector3(0,h/2,0),Vector3(w,h,w),tint,true)
+	var custom:=facade_material.duplicate() as ShaderMaterial
+	custom.set_shader_parameter("tint",tint)
+	facade.material_override=custom
+	if absf(p.x)<11.0 and p.z>-50.0 and p.z<25.0:
+		storefront(p,w)
 	block(p+Vector3(0,h+0.12,0),Vector3(w+0.16,0.24,w+0.16),Color("63696a"))
 	for floor_i in range(floors):
 		var y:=float(floor_i)*3.1+1.65
@@ -420,6 +446,8 @@ func update_quest() -> void:
 	quest_label.text="%02d · %s" % [quest+1,QUESTS[quest]["title"]]
 
 func _process(dt:float) -> void:
+	if not modal:
+		update_pedestrians(dt)
 	if quest<QUESTS.size():
 		var delta:Vector3=QUESTS[quest]["pos"]-player.position
 		var distance:=Vector2(delta.x,delta.z).length()
@@ -546,3 +574,51 @@ func parked_car(p:Vector3,color:Color) -> void:
 			add_child(wheel)
 		block(p+Vector3(side*0.56,0.57,-1.94),Vector3(0.35,0.15,0.05),Color("e7e5d6"))
 		block(p+Vector3(side*0.56,0.57,1.94),Vector3(0.35,0.13,0.05),Color("a33c36"))
+
+func update_pedestrians(dt:float) -> void:
+	for ped in pedestrians:
+		var node:Node3D=ped["node"]
+		var origin:Vector3=ped["origin"]
+		var t:float=float(ped["phase"])+dt*0.115
+		ped["phase"]=t
+		var offset:=sin(t)*5.0
+		node.position=origin+Vector3(0,0,offset)
+		var forward:=cos(t)
+		node.rotation.y=lerp_angle(node.rotation.y,PI if forward>0.0 else 0.0,minf(dt*4.0,1.0))
+		var rig:Array[Node3D]=ped["rig"]
+		Human.gait(rig,t*5.0,minf(absf(forward)*0.85,1.0),0.0)
+
+func storefront(p:Vector3,w:float) -> void:
+	var side:float=-signf(p.x)
+	var edge:=p.x+side*(w/2.0+0.07)
+	var front:=Vector3(edge,1.45,p.z)
+	block(front,Vector3(0.12,2.42,5.8),Color("354a52"))
+	for z in [-2.9,-1.0,1.0,2.9]:
+		block(Vector3(edge+side*0.08,1.45,p.z+z),Vector3(0.12,2.55,0.09),Color("b8b3a5"))
+	block(Vector3(edge+side*0.08,2.73,p.z),Vector3(0.18,0.15,6.1),Color("9c9587"))
+	block(Vector3(edge+side*0.10,3.10,p.z),Vector3(0.20,0.50,6.0),Color("304a4b"))
+	block(Vector3(edge+side*0.55,2.85,p.z),Vector3(1.05,0.12,5.9),Color("777b70"))
+	var names:=["CAFFÈ AURORA","LIBRERIA","FOTO & DESIGN","PANETTERIA","MERCATO"]
+	var label:=sign3d(names[rng.randi_range(0,names.size()-1)],Vector3(edge+side*0.22,3.10,p.z),29)
+	label.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+	label.rotation.y=side*PI/2
+	label.modulate=Color("f0dfb8")
+
+func street_upgrade() -> void:
+	for z in [-53,-23,7,37]:
+		for side in [-1,1]:
+			var x:=float(side)*5.85
+			# Raised curb strip and tactile crossing tile.
+			block(Vector3(x,0.105,z),Vector3(0.23,0.21,16.0),Color("c4bfb4"))
+			block(Vector3(x+float(side)*0.4,0.115,z+7),Vector3(0.8,0.02,1.2),Color("b9a375"))
+			var tx:=float(side)*4.8
+			cylinder(Vector3(tx,1.55,z-7),0.065,3.1,Color("5a605b"))
+			block(Vector3(tx,2.75,z-7),Vector3(0.30,0.77,0.29),Color("383d3b"))
+			for k in range(3):
+				var lamp:=Color("79423a") if k==0 else (Color("a88239") if k==1 else Color("75aa65"))
+				block(Vector3(tx,2.98-float(k)*0.23,z-6.84),Vector3(0.15,0.15,0.04),lamp)
+	for z in [-8,-38,22]:
+		for side in [-1,1]:
+			var x:=float(side)*5.2
+			block(Vector3(x,0.38,z),Vector3(0.48,0.76,0.48),Color("48534b"))
+			block(Vector3(x,0.78,z),Vector3(0.51,0.08,0.51),Color("323b35"))

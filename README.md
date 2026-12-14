@@ -49,3 +49,6 @@ Vedi `ART_DIRECTION.md`. Questa revisione introduce cielo procedurale, materiali
 
 ## V0.1.3
 Camera esplicita con controllo delle collisioni, recupero caduta, rendering web semplificato (senza ombre dinamiche), formato adattivo, veicoli parcheggiati e arredo urbano. Non ancora verificato su Android; asset ancora procedurali.
+
+## V0.1.4
+Andatura procedurale con ginocchia, caviglie e gomiti articolati, fase guidata dalla distanza percorsa, transizioni graduali e NPC in movimento. Superfici procedurali con shader per asfalto, pavimentazione e facciate; vetrine, semafori, cordoli e arredo urbano. Non sono ancora asset umani acquisiti da motion capture né modelli fotorealistici. Collaudo visivo Android necessario.

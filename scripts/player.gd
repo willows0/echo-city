@@ -9,6 +9,8 @@ var joints: Array[Node3D] = []
 var active := false
 var running := false
 var phase := 0.0
+var gait_blend := 0.0
+var run_blend := 0.0
 
 func _ready() -> void:
 	var collider := CollisionShape3D.new()
@@ -49,17 +51,21 @@ func _physics_process(dt: float) -> void:
 	input = input.limit_length()
 	var direction := Vector3(input.x,0,input.y).rotated(Vector3.UP,look_yaw)
 	var sprint := running or Input.is_physical_key_pressed(KEY_SHIFT)
-	var speed := 4.7 if sprint else 1.8
-	velocity.x = move_toward(velocity.x,direction.x*speed,12.0*dt)
-	velocity.z = move_toward(velocity.z,direction.z*speed,12.0*dt)
-	if direction.length()>0.05:
-		avatar.rotation.y = lerp_angle(avatar.rotation.y,atan2(-direction.x,-direction.z),12.0*dt)
-		phase += dt*(10.0 if sprint else 6.0)
-	var strength := minf(Vector2(velocity.x,velocity.z).length()/speed,1.0)
-	var swing := sin(phase)*strength*0.55
-	for i in range(joints.size()):
-		joints[i].rotation.x = lerpf(joints[i].rotation.x,swing*(1.0 if i==0 or i==3 else -1.0),minf(dt*14.0,1.0))
+	var speed := 3.65 if sprint else 1.42
+	var acceleration:=6.0 if direction.length()>0.05 else 9.0
+	velocity.x = move_toward(velocity.x,direction.x*speed,acceleration*dt)
+	velocity.z = move_toward(velocity.z,direction.z*speed,acceleration*dt)
+	var before:=global_position
 	move_and_slide()
+	var travelled:=Vector2(global_position.x-before.x,global_position.z-before.z).length()
+	var actual_speed:=travelled/maxf(dt,0.0001)
+	if actual_speed>0.08 and direction.length()>0.05:
+		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(-velocity.x,-velocity.z),1.0-exp(-8.0*dt))
+	gait_blend=lerpf(gait_blend,clampf(actual_speed/0.85,0.0,1.0),1.0-exp(-10.0*dt))
+	run_blend=lerpf(run_blend,clampf((actual_speed-1.42)/2.23,0.0,1.0),1.0-exp(-5.0*dt))
+	var cycle_distance:=lerpf(1.13,2.24,run_blend)
+	phase=fposmod(phase+travelled/cycle_distance*TAU,TAU)
+	Human.gait(joints,phase,gait_blend,run_blend)
 	if global_position.y < -2.0:
 		global_position=Vector3(0,0.15,12)
 		velocity=Vector3.ZERO
