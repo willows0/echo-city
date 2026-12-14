@@ -175,6 +175,8 @@ func create_world() -> void:
 	physical_road=photo_material("asphalt",0.65,Color("aaa8a4"))
 	physical_paving=photo_material("paving",0.36,Color("c4c0b9"))
 	physical_stone=photo_material("stone",0.35,Color.WHITE)
+	var outskirts:=block(Vector3(0,-0.36,-15),Vector3(460,0.60,460),Color("62686a"))
+	outskirts.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ground:=block(Vector3(0,-0.25,-15),Vector3(156,0.5,160),Color("4b4d50"),true)
 	# Original procedural asphalt, small grain, no external assets.
 	var noise:=FastNoiseLite.new()
@@ -553,7 +555,7 @@ func _process(dt:float) -> void:
 		distance_label.text="Capitolo 1 completato"
 		interact_button.hide()
 	if not modal:
-		day_time=fmod(day_time+dt*0.012,24)
+		day_time=10.0 if day_time>=16.5 else day_time+dt*0.006
 		elapsed+=dt
 		if elapsed>15.0:
 			elapsed=0.0
@@ -565,7 +567,7 @@ func _process(dt:float) -> void:
 	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
 	env.ambient_light_energy=0.40+daylight*0.48
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
-	clock_label.text="%02d:%02d · Aurora · 0.2.1" % [int(day_time),int(fmod(day_time,1.0)*60)]
+	clock_label.text="%02d:%02d · Aurora · 0.2.2" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:
 	if modal:
@@ -621,7 +623,7 @@ func load_game() -> void:
 	if pos is Array and pos.size()==3:
 		player.position=Vector3(clampf(float(pos[0]),-75,75),clampf(float(pos[1]),0.1,4),clampf(float(pos[2]),-92,62))
 	player.look_yaw=float(data.get("yaw",0))
-	day_time=clampf(float(data.get("time",16)),0,23.99)
+	day_time=clampf(float(data.get("time",16)),10.0,16.0)
 	started=bool(data.get("started",false))
 
 func _notification(what:int) -> void:
@@ -742,7 +744,7 @@ func street_upgrade() -> void:
 			block(Vector3(x,0.78,z),Vector3(0.51,0.08,0.51),Color("323b35"))
 
 func show_credits() -> void:
-	show_panel("Crediti grafici","Protagonista: Man in Hoodie, Vinish.dev CC BY 4.0; animazioni opzionalmente retargetizzate con Ara 3D Gen e CMU Graphics Lab. Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant, Executive Sedan, Hot Hatchback, Young Staked Tree. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
+	show_panel("Crediti grafici","Protagonista: Man in Hoodie, Vinish.dev CC BY 4.0; animazioni originali del modello. Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant, Executive Sedan, Hot Hatchback, Young Staked Tree. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
 
 func person_collision(npc:Node3D) -> void:
 	var body:=StaticBody3D.new()
