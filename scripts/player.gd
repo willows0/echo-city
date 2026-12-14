@@ -28,7 +28,9 @@ func _ready() -> void:
 	add_child(collider)
 	avatar = Node3D.new()
 	add_child(avatar)
-	locomotion=Assets.person("hero_scan",avatar)
+	locomotion=Assets.person("hero_makehuman",avatar)
+	if locomotion==null:
+		locomotion=Assets.person("hero_scan",avatar)
 	if locomotion==null:
 		locomotion=Assets.person("hero",avatar)
 	if locomotion==null:
