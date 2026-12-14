@@ -45,8 +45,9 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 		return null
 	# Correct orientation observed in Android screenshot: no extra half turn.
 	model.rotation.y=PI if key=="hero_real" else 0.0
-	if key=="hero_real":
-		fit_person(model,1.77)
+	if key=="hero_real" or key=="hero_hoodie_mocap" or key=="hero":
+		if key!="hero":
+			fit_person(model,1.77)
 		var sk:=find_skeleton(model)
 		if sk!=null:
 			var stance:=Stance.new()
@@ -61,13 +62,13 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 	ap.play(clip(ap,"idle"))
 	return ap
 
-static func animate(ap:AnimationPlayer,speed:float) -> void:
+static func animate(ap:AnimationPlayer,speed:float,force_run:=false) -> void:
 	if ap==null:
 		return
 	var previous:=String(ap.get_meta("echo_motion","idle"))
 	var wanted:="idle"
 	if speed>0.14 or (previous!="idle" and speed>0.07):
-		wanted="run" if speed>2.35 or (previous=="run" and speed>2.05) else "walk"
+		wanted="run" if (force_run and speed>0.85) or speed>2.35 or (previous=="run" and speed>2.05) else "walk"
 	ap.set_meta("echo_motion",wanted)
 	if ap.has_meta("echo_stance"):
 		var stance=ap.get_meta("echo_stance")
@@ -77,12 +78,12 @@ static func animate(ap:AnimationPlayer,speed:float) -> void:
 	if name==&"":
 		return
 	if ap.current_animation!=name:
-		ap.play(name,0.32)
+		ap.play(name,0.20 if wanted=="run" else 0.30)
 	var target_rate:=1.0
 	if wanted!="idle":
 		var anim:=ap.get_animation(name)
 		var cycle_distance:=2.15 if wanted=="run" else 1.16
-		target_rate=clampf(speed*anim.length/cycle_distance,0.10,1.65)
+		target_rate=clampf(speed*anim.length/cycle_distance,0.55 if wanted=="run" else 0.10,1.65)
 	ap.speed_scale=lerpf(ap.speed_scale,target_rate,0.25)
 
 static func collect_mesh_bounds(root:Node3D,node:Node,boxes:Array[AABB]) -> void:
