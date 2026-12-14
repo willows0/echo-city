@@ -9,3 +9,5 @@ V0.1.6: Executive Sedan and Hot Hatchback (https://vinish.dev/free-3d-models/rea
 V0.1.7: ambientCG CC0 — Asphalt001, PavingStones011, Concrete012 (https://ambientcg.com/). Maps: color, normal GL, roughness. Skyline and street details original procedural geometry.
 
 V0.1.8: optional civilian protagonist generated using Ara 3D Gen 0.28.0 (MIT; https://github.com/olatunde85/3d-gen), MakeHuman CC0 character data and CMU Graphics Lab motion capture as documented at https://ara3dgen.com/docs/cli/. Only idle, walk and run exported; no weapons or combat. Model generation and animation compatibility must be verified by build logs. Previous protagonist remains as fallback.
+
+V0.2.4: CharacterCreator by Kasper Olesen (https://github.com/kblood/CharacterCreator), pinned e41b9b4368fe923ea2d83e4e635b898ce233d815. Exported art and procedural animations CC0-1.0, MakeHuman/MPFB core assets CC0. Source tools GPL-3.0-or-later are used only during build, not bundled in the game. License notes: https://github.com/kblood/CharacterCreator/blob/e41b9b4368fe923ea2d83e4e635b898ce233d815/LICENSE-NOTES.md.
