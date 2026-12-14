@@ -67,3 +67,6 @@ Optional realistic civilian hero generation via pinned Ara3D CLI (`python genera
 
 ## V0.1.9
 Movement refinement: joystick dead zone, slower walking speed, progressive starts/stops, animation hysteresis and distance-based playback rate. Optional SkeletonModifier3D narrows excessively wide ankle positions while preserving leg lengths; it activates only if both leg chains are recognized (ECHO_STANCE_CHAINS log). Added two slow decorative civilian cars that stop for pedestrians; no damage or driving interaction. Kept the original character outfit except removed optional carry accessory. Visible version label; gait and visuals require device testing.
+
+## V0.2.0
+Civilian female protagonist with everyday outfit, no weapons or props, high-detail mesh attempted first, medium-detail fallback. Ankle yaw correction uses toe/ball bone direction, independent from stance width, preserves heel lift and segment lengths. Logs report recognized toe chains and generated detail. Visual and performance tests on Android remain necessary.
