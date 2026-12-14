@@ -1,9 +1,12 @@
 extends SkeletonModifier3D
 # Conservative two-bone correction in skeleton space. Preserve ankle height,
-# forward stride, foot orientation and both segment lengths.
+# forward stride and both segment lengths; correct ankle yaw separately.
 var chains:Array[Vector3i]=[]
 var initialized:=false
 var running_weight:=0.0
+var forward_reference:Node3D
+var toe_bones:Dictionary={}
+var rest_forward:=Vector3.ZERO
 
 func _process_modification() -> void:
 	var sk:=get_skeleton()
@@ -28,7 +31,14 @@ func _process_modification() -> void:
 			if not ("leg" in up_name or "thigh" in up_name):
 				continue
 			chains.append(Vector3i(upper,lower,i))
-		print("ECHO_STANCE_CHAINS ",chains.size())
+		for chain in chains:
+			var toe:=find_toe(sk,chain.z)
+			if toe>=0:
+				toe_bones[chain.z]=toe
+				var d:=sk.get_bone_global_rest(toe).origin-sk.get_bone_global_rest(chain.z).origin
+				if d.length_squared()>0.00000001:
+					rest_forward+=d.normalized()
+		print("ECHO_ANKLE_RIG chains=",chains.size()," toes=",toe_bones.size())
 	if chains.size()!=2:
 		return
 	var c0:=chains[0]
@@ -38,16 +48,16 @@ func _process_modification() -> void:
 	var scale_x:=maxf(sk.global_basis.x.length(),0.001)
 	var width:=absf(a.x-b.x)*scale_x
 	var limit:=lerpf(0.19,0.24,running_weight)
-	if width<=limit:
-		return
-	var middle:=(a.x+b.x)*0.5
-	var half_target:=limit/(2.0*scale_x)
-	var max_adjust:=0.08/scale_x
-	for chain in chains:
-		var old:=sk.get_bone_global_pose(chain.z).origin
-		var goal:=old
-		goal.x=move_toward(old.x,middle+signf(old.x-middle)*half_target,max_adjust)
-		solve_leg(sk,chain,goal)
+	if width>limit:
+		var middle:=(a.x+b.x)*0.5
+		var half_target:=limit/(2.0*scale_x)
+		var max_adjust:=0.08/scale_x
+		for chain in chains:
+			var old:=sk.get_bone_global_pose(chain.z).origin
+			var goal:=old
+			goal.x=move_toward(old.x,middle+signf(old.x-middle)*half_target,max_adjust)
+			solve_leg(sk,chain,goal)
+	align_feet(sk)
 
 func solve_leg(sk:Skeleton3D,chain:Vector3i,goal:Vector3) -> void:
 	var thigh:=sk.get_bone_global_pose(chain.x)
@@ -75,3 +85,53 @@ func solve_leg(sk:Skeleton3D,chain:Vector3i,goal:Vector3) -> void:
 	sk.set_bone_global_pose(chain.x,Transform3D(thigh_delta*thigh.basis,thigh.origin))
 	sk.set_bone_global_pose(chain.y,Transform3D(knee_delta*knee.basis,new_knee))
 	sk.set_bone_global_pose(chain.z,Transform3D(foot.basis,new_foot))
+
+func find_toe(sk:Skeleton3D,foot:int) -> int:
+	var best:=-1
+	var closest:=INF
+	var origin:=sk.get_bone_global_rest(foot).origin
+	for i in range(sk.get_bone_count()):
+		var bone_name:=String(sk.get_bone_name(i)).to_lower()
+		if not ("toe" in bone_name or "ball" in bone_name) or "end" in bone_name or "ik" in bone_name:
+			continue
+		var parent:=sk.get_bone_parent(i)
+		while parent>=0 and parent!=foot:
+			parent=sk.get_bone_parent(parent)
+		if parent!=foot:
+			continue
+		var distance:=origin.distance_to(sk.get_bone_global_rest(i).origin)
+		if distance>0.0001 and distance<closest:
+			closest=distance
+			best=i
+	return best
+
+func align_feet(sk:Skeleton3D) -> void:
+	if not is_instance_valid(forward_reference) or toe_bones.size()!=2:
+		return
+	var f:Vector3=-forward_reference.global_transform.basis.z
+	f.y=0.0
+	if f.length_squared()<0.0001:
+		return
+	f=f.normalized()
+	var authored:=sk.global_transform.basis*rest_forward
+	authored.y=0.0
+	if authored.length_squared()>0.0001 and authored.dot(f)<0.0:
+		f=-f
+	var local_up:Vector3=(sk.global_transform.basis.inverse()*Vector3.UP).normalized()
+	var limit_yaw:=deg_to_rad(3.0)
+	for chain in chains:
+		var foot:=chain.z
+		var toe:int=toe_bones[foot]
+		var pose:=sk.get_bone_global_pose(foot)
+		var toe_pose:=sk.get_bone_global_pose(toe)
+		var world_dir:=sk.global_transform.basis*(toe_pose.origin-pose.origin)
+		world_dir.y=0.0
+		if world_dir.length_squared()<0.000001:
+			continue
+		world_dir=world_dir.normalized()
+		var angle:=f.signed_angle_to(world_dir,Vector3.UP)
+		# Preserve pitch (heel lift) and foot position; limit excessive yaw.
+		var desired:=clampf(angle,-limit_yaw,limit_yaw)
+		var correction:=clampf(desired-angle,-deg_to_rad(35.0),deg_to_rad(35.0))
+		pose.basis=Basis(local_up,correction)*pose.basis
+		sk.set_bone_global_pose(foot,pose)
