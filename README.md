@@ -76,3 +76,6 @@ Male Man in Hoodie model (Vinish.dev CC BY 4.0), optional Ara3D locomotion retar
 
 ## V0.2.2 — stabilization
 Original male hoodie GLB and original clips restored, retarget and experimental IK disabled for that model (no verified toe bones), extended terrain beneath skyline, daylight, limited camera tilt. Build must exercise walking and running via a headless integration test. Test verifies transitions and speeds, not visual fidelity. Photorealistic male hoodie asset remains unresolved.
+
+## V0.2.3
+Restrict player to authored district; migrate out-of-district saved positions without resetting quests; add return-to-plaza phone action. Matte asphalt, shorter midday shadows. Optional `assets/urban/hero_scan.glb` supports a separately supplied licensed rigged photogrammetry asset with in-place idle/walk/run clips, +Y up, -Z forward, and metres. Do not publish a candidate until its appearance, animations, license and mobile performance are verified; no scan is bundled. The prior male hoodie model remains the fallback. The build integration test covers walk/run and district bounds, not photorealism.
