@@ -17,6 +17,10 @@ var running := false
 var phase := 0.0
 var gait_blend := 0.0
 var run_blend := 0.0
+var blink_targets:Array[Dictionary]=[]
+var blink_wait:=3.2
+var blink_elapsed:=-1.0
+var blink_rng:=RandomNumberGenerator.new()
 
 func _ready() -> void:
 	var collider := CollisionShape3D.new()
@@ -35,6 +39,9 @@ func _ready() -> void:
 		locomotion=Assets.person("hero",avatar)
 	if locomotion==null:
 		joints=Human.build(avatar,Color("526b72"))
+	blink_rng.randomize()
+	collect_blink_targets(avatar)
+	print("ECHO_BLINK_TARGETS ",blink_targets.size())
 	floor_snap_length=0.28
 	camera = Camera3D.new()
 	camera.fov=60
@@ -96,6 +103,7 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < -2.0:
 		global_position=Vector3(0,0.15,12)
 		velocity=Vector3.ZERO
+	update_blink(dt)
 	update_camera()
 
 func update_camera(use_collision:=true) -> void:
@@ -128,3 +136,35 @@ func orient_to_view() -> void:
 
 func in_district(p:Vector3) -> bool:
 	return absf(p.x)<=58.0 and p.z>=-73.0 and p.z<=48.0 and p.y>=-0.1 and p.y<4.0
+
+func collect_blink_targets(node:Node) -> void:
+	if node is MeshInstance3D:
+		var inst:=node as MeshInstance3D
+		if inst.mesh!=null:
+			for i in range(inst.get_blend_shape_count()):
+				var label:=String(inst.mesh.get_blend_shape_name(i)).to_lower()
+				if label=="blink_left" or label=="blink_right":
+					blink_targets.append({"mesh":inst,"index":i})
+	for child in node.get_children():
+		collect_blink_targets(child)
+
+func update_blink(dt:float) -> void:
+	if blink_targets.is_empty():
+		return
+	var value:=0.0
+	if blink_elapsed<0.0:
+		blink_wait-=dt
+		if blink_wait<=0.0:
+			blink_elapsed=0.0
+	else:
+		blink_elapsed+=dt
+		var u:=blink_elapsed/0.18
+		if u>=1.0:
+			blink_elapsed=-1.0
+			blink_wait=blink_rng.randf_range(2.6,5.8)
+		else:
+			value=smoothstep(0.0,1.0,u/0.36 if u<0.36 else (1.0-u)/0.64)
+	for item in blink_targets:
+		var inst:=item["mesh"] as MeshInstance3D
+		if is_instance_valid(inst):
+			inst.set_blend_shape_value(int(item["index"]),value)
