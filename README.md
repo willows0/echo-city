@@ -97,3 +97,6 @@ Subtle adult face and body morphs baked on MakeHuman; short04 hairstyle, darker 
 
 ## V0.2.9 — relaxed jog
 Keep CC0 MakeHuman rig. Bake relaxed finger curl, reduce exaggerated arm swing and heel recovery, smoother body motion, match 3.05 m/s jog to nominal clip, vector acceleration and braking on direction changes. Preserve gait phase on walk/run transitions. Add UV-based cloth relief and strengthen existing hair texture detail while preserving alpha. Existing facial morphs and stubble retained. All free; not motion capture or a photorealistic scan. Validate on device.
+
+## V0.3.0 — hybrid motion capture
+Build-time CMU 35_17 run recording, converted by Bruce Hahne, pinned source. Derive a periodic cycle and blend recorded upper arm/forearm/chest directions into the existing fitted MakeHuman run clip. Lower-body foot-contact IK remains procedural. No full-body capture or scan claim. Darker hoodie and back-hood UV relief/seam detail. Build requires real capture samples to be applied and the previous Godot tests to pass. Visual validation still required; no paid services.
