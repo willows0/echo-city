@@ -142,7 +142,10 @@ static func refine_materials(node:Node) -> void:
 				if "hoodie" in label or "jeans" in label:
 					m.metallic=0.0
 					m.roughness=0.9
-					m.metallic_specular=0.18
+					m.metallic_specular=0.22
+					if m.normal_texture!=null:
+						m.normal_enabled=true
+						m.normal_scale=0.72
 				elif "skin" in label or "body" in label:
 					m.metallic=0.0
 					m.roughness=0.72
