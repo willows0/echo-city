@@ -31,7 +31,7 @@ try:
         with tempfile.TemporaryDirectory() as td:
             out=Path(td)
             config=out/"hero.json"
-            config.write_text(json.dumps({"kind":"ara-character","version":1,"preset":"The Adventurer","params":{"name":"Echo City - civilian explorer","ageYears":32}}))
+            config.write_text(json.dumps({"kind":"ara-character","version":1,"preset":"The Adventurer","params":{"name":"Echo City - civilian explorer","ageYears":32,"carry":"none"}}))
             subprocess.run(["npx","--yes","ara3d@0.28.0","export","--params",str(config),"--detail","medium","--formats","glb","--animations","idle,walk,run","--out",str(out/"export")],check=True,timeout=240)
             models=list((out/"export").rglob("*.glb"))
             if len(models)!=1:

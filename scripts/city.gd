@@ -34,6 +34,7 @@ var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var day_time := 16.0
 var started := false
+var traffic:Array[Dictionary]=[]
 var contact_shadows: Array[Dictionary] = []
 var shadow_material: ShaderMaterial
 var shadow_mesh: PlaneMesh
@@ -262,6 +263,7 @@ func create_world() -> void:
 	street_details()
 	street_upgrade()
 	road_details()
+	create_traffic()
 	# Batch windows: one mesh submission instead of thousands of nodes.
 	windows=MultiMeshInstance3D.new()
 	var mm:=MultiMesh.new()
@@ -528,6 +530,8 @@ func update_quest() -> void:
 
 func _process(dt:float) -> void:
 	if not modal:
+		update_traffic(dt)
+	if not modal:
 		update_pedestrians(dt)
 	update_contact_shadows()
 	if quest<QUESTS.size():
@@ -555,7 +559,7 @@ func _process(dt:float) -> void:
 	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
 	env.ambient_light_energy=0.40+daylight*0.48
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
-	clock_label.text="%02d:%02d · Aurora" % [int(day_time),int(fmod(day_time,1.0)*60)]
+	clock_label.text="%02d:%02d · Aurora · 0.1.9" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:
 	if modal:
@@ -867,3 +871,48 @@ func road_details() -> void:
 		manhole.position=Vector3(1.3,0.015,z+3.0)
 		manhole.material_override=material(Color("686b68"))
 		add_child(manhole)
+
+func create_traffic() -> void:
+	for i in range(2):
+		var lane:float=-1.55 if i==0 else 1.55
+		var dir:float=1.0 if i==0 else -1.0
+		var root:=Node3D.new()
+		add_child(root)
+		root.position=Vector3(lane,0.025,-72.0 if i==0 else 45.0)
+		var car:=Assets.instance_model("sedan" if i==0 else "hatch",root)
+		if car==null:
+			root.queue_free()
+			continue
+		var ext:=model_extent(car)
+		if ext.x>ext.z:
+			car.rotation.y=PI/2
+		if dir>0.0:
+			car.rotation.y+=PI
+		car.scale=Vector3.ONE*(4.3/maxf(maxf(ext.x,ext.z),0.1))
+		add_contact_shadow(root,2.4,4.8,0.35)
+		traffic.append({"root":root,"direction":dir,"speed":0.0})
+
+func update_traffic(dt:float) -> void:
+	for item in traffic:
+		var car:Node3D=item["root"]
+		var dir:float=item["direction"]
+		var speed:float=item["speed"]
+		var delta:=player.position-car.position
+		var stop:=absf(delta.x)<2.2 and delta.z*dir>-2.8 and delta.z*dir<8.0
+		for ped in pedestrians:
+			var node:Node3D=ped["node"]
+			var gap:=node.position-car.position
+			if absf(gap.x)<2.0 and gap.z*dir>-2.8 and gap.z*dir<7.0:
+				stop=true
+				break
+		speed=0.0 if stop else move_toward(speed,2.8,dt*1.6)
+		var next:=car.position.z+dir*speed*dt
+		if next>61.0 or next<-91.0:
+			var destination:float=-89.0 if dir>0.0 else 59.0
+			if absf(player.position.z-destination)>24.0:
+				next=destination
+			else:
+				next=car.position.z
+				speed=0.0
+		car.position.z=next
+		item["speed"]=speed

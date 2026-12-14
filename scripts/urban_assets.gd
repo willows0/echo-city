@@ -1,6 +1,7 @@
 extends RefCounted
 
 static var cache: Dictionary = {}
+const Stance = preload("res://scripts/stance_modifier.gd")
 
 static func instance_model(key:String, parent:Node3D) -> Node3D:
 	var path:="res://assets/urban/"+key+".glb"
@@ -46,6 +47,12 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 	model.rotation.y=PI if key=="hero_real" else 0.0
 	if key=="hero_real":
 		fit_person(model,1.77)
+		var sk:=find_skeleton(model)
+		if sk!=null:
+			var stance:=Stance.new()
+			stance.name="EchoStance"
+			sk.add_child(stance)
+			ap.set_meta("echo_stance",stance)
 	for name in ap.get_animation_list():
 		var anim:=ap.get_animation(name)
 		if anim!=null:
@@ -56,13 +63,25 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 static func animate(ap:AnimationPlayer,speed:float) -> void:
 	if ap==null:
 		return
-	var wanted:="idle" if speed<0.10 else ("run" if speed>2.25 else "walk")
+	var previous:=String(ap.get_meta("echo_motion","idle"))
+	var wanted:="idle"
+	if speed>0.14 or (previous!="idle" and speed>0.07):
+		wanted="run" if speed>2.35 or (previous=="run" and speed>2.05) else "walk"
+	ap.set_meta("echo_motion",wanted)
+	var stance=ap.get_meta("echo_stance",null)
+	if is_instance_valid(stance):
+		stance.running_weight=clampf((speed-1.30)/2.0,0.0,1.0)
 	var name:=clip(ap,wanted)
 	if name==&"":
 		return
 	if ap.current_animation!=name:
-		ap.play(name,0.28)
-	ap.speed_scale=1.0 if wanted=="idle" else clampf(speed/(3.5 if wanted=="run" else 1.3),0.35,1.50)
+		ap.play(name,0.32)
+	var target_rate:=1.0
+	if wanted!="idle":
+		var anim:=ap.get_animation(name)
+		var cycle_distance:=2.15 if wanted=="run" else 1.16
+		target_rate=clampf(speed*anim.length/cycle_distance,0.10,1.65)
+	ap.speed_scale=lerpf(ap.speed_scale,target_rate,0.25)
 
 static func collect_mesh_bounds(root:Node3D,node:Node,boxes:Array[AABB]) -> void:
 	if node is MeshInstance3D:
@@ -85,3 +104,12 @@ static func fit_person(model:Node3D,height:float) -> void:
 	var ratio:=height/bounds.size.y
 	model.scale=Vector3.ONE*ratio
 	model.position.y=-bounds.position.y*ratio
+
+static func find_skeleton(node:Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var result:=find_skeleton(child)
+		if result!=null:
+			return result
+	return null

@@ -64,3 +64,6 @@ Added optional ambientCG CC0 surface maps (1K JPG) for asphalt, paving and stone
 
 ## V0.1.8 — character pipeline and rendering refinement
 Optional realistic civilian hero generation via pinned Ara3D CLI (`python generate_hero.py`, requires Node 20+ and network). GLB validation checks the mesh, rig, locomotion clips and absence of weapon meshes. Fallback preserves the earlier hero. Added camera recenter button, initial rear view, smoother follow behavior, filtered surface textures and reduced normal strength. No changes to mission progress or saved game schema. Visual quality and generated avatar orientation still need device validation.
+
+## V0.1.9
+Movement refinement: joystick dead zone, slower walking speed, progressive starts/stops, animation hysteresis and distance-based playback rate. Optional SkeletonModifier3D narrows excessively wide ankle positions while preserving leg lengths; it activates only if both leg chains are recognized (ECHO_STANCE_CHAINS log). Added two slow decorative civilian cars that stop for pedestrians; no damage or driving interaction. Kept the original character outfit except removed optional carry accessory. Visible version label; gait and visuals require device testing.
