@@ -1,7 +1,7 @@
 """Export a fully dressed MakeHuman/MPFB character with CharacterCreator's free exporter.
 No Fal, no paid API or account. Source is pinned. Keep existing game asset if export fails.
 """
-import json, os, shutil, struct, subprocess, tempfile, threading, functools
+import json, os, shutil, struct, subprocess, tempfile, threading, functools, urllib.request
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
@@ -65,6 +65,20 @@ try:
             if subprocess.check_output(["git","-C",str(src),"rev-parse","HEAD"],text=True).strip()!=PIN:
                 raise ValueError("unexpected source revision")
             site=src/"web"
+            # One specific recording, not a bulk crawl.
+            url="https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/035/35_17.bvh"
+            with urllib.request.urlopen(url,timeout=40) as response:
+                capture=response.read(12_000_000)
+            if not capture.startswith(b"HIERARCHY") or b"MOTION" not in capture:
+                raise ValueError("invalid CMU BVH")
+            (site/"echo_run.bvh").write_bytes(capture)
+            shutil.copyfile(ROOT/"hero_mocap.js",site/"hero_mocap.js")
+            exporter=site/"export/exporter.js"
+            export_source=exporter.read_text()
+            old_pose="const pose = clip.sample(i * T / n, ctx);"
+            if export_source.count(old_pose)!=1:
+                raise ValueError("mocap exporter hook mismatch")
+            exporter.write_text(export_source.replace(old_pose,"let pose = clip.sample(i * T / n, ctx); if (name === 'run') pose = window.echoMocapPose(pose, rig, i / n);"))
             # Tune the original analytic leg IK before baking the animation.
             clips=site/"animation/clips.js"
             source=clips.read_text()
