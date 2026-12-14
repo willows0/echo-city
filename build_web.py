@@ -13,12 +13,12 @@ def download(url, dest):
 def godot_run(binary, *args):
     p = subprocess.run([str(binary), "--headless", "--path", str(ROOT), *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     print(p.stdout, flush=True)
-    if p.returncode or "SCRIPT ERROR:" in p.stdout or "Parse Error:" in p.stdout or "ERROR: Failed to load script" in p.stdout:
+    if p.returncode or "SCRIPT ERROR:" in p.stdout or "Parse Error:" in p.stdout or "ERROR: Failed to load script" in p.stdout or "ECHO_MOTION_FAIL" in p.stdout:
         raise SystemExit("Godot validation/export failed")
 
 subprocess.run([sys.executable, str(ROOT / "fetch_assets.py")], check=True)
 subprocess.run([sys.executable, str(ROOT / "fetch_surfaces.py")], check=True)
-subprocess.run([sys.executable, str(ROOT / "generate_hero.py")], check=True)
+# Retargeted hero disabled: the previous export lacked toe bones.
 
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td)
@@ -59,6 +59,7 @@ with tempfile.TemporaryDirectory() as td:
     if changed:
         godot_run(binary, "--editor", "--import")
     godot_run(binary, "--quit-after", "30")
+    godot_run(binary, "--script", "res://scripts/smoke_motion.gd")
     godot_run(binary, "--export-release", "Web", str(out / "index.html"))
     for name in ("index.html", "index.wasm", "index.pck", "index.js"):
         if not (out / name).is_file():
