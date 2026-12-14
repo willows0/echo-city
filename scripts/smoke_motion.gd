@@ -42,6 +42,33 @@ func verify_motion() -> void:
 		quit(1)
 		return
 	print("ECHO_IDLE_OK ",idle)
+	var sk:=find_skeleton(player.avatar)
+	if sk==null:
+		print("ECHO_MOTION_FAIL missing skeleton")
+		quit(1)
+		return
+	var l:=sk.find_bone("ball_l")
+	var r:=sk.find_bone("ball_r")
+	var fl:=sk.find_bone("foot_l")
+	var fr:=sk.find_bone("foot_r")
+	if min(min(l,r),min(fl,fr))<0:
+		print("ECHO_MOTION_FAIL missing foot bones")
+		quit(1)
+		return
+	var left:Vector3=player.avatar.to_local(sk.to_global(sk.get_bone_global_pose(l).origin))
+	var right:Vector3=player.avatar.to_local(sk.to_global(sk.get_bone_global_pose(r).origin))
+	var ankle_left:Vector3=player.avatar.to_local(sk.to_global(sk.get_bone_global_pose(fl).origin))
+	var ankle_right:Vector3=player.avatar.to_local(sk.to_global(sk.get_bone_global_pose(fr).origin))
+	var width:=absf(left.x-right.x)
+	var ld:=left-ankle_left
+	var rd:=right-ankle_right
+	var ly:=rad_to_deg(atan2(absf(ld.x),absf(ld.z)))
+	var ry:=rad_to_deg(atan2(absf(rd.x),absf(rd.z)))
+	print("ECHO_IDLE_STANCE width_m=",width," toe_yaw_l=",ly," toe_yaw_r=",ry)
+	if width<0.12 or width>0.29 or ly>15.0 or ry>15.0:
+		print("ECHO_MOTION_FAIL idle stance outside target")
+		quit(1)
+		return
 	print("ECHO_MOTION_RESULT walk=",walk," speed=",walk_speed," run=",run," speed=",run_speed)
 	if not "walk" in walk or not "run" in run or run_speed<walk_speed+0.8:
 		print("ECHO_MOTION_FAIL locomotion transition")
@@ -53,3 +80,12 @@ func verify_motion() -> void:
 		return
 	print("ECHO_MOTION_OK")
 	quit()
+
+func find_skeleton(node:Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var found:=find_skeleton(child)
+		if found!=null:
+			return found
+	return null
