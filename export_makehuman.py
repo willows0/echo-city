@@ -30,6 +30,10 @@ def validate(path):
         raise ValueError("clothing meshes not found")
     if len(doc.get("images",[]))<3:
         raise ValueError("missing surface textures")
+    detail=doc.get("extras",{}).get("echoDetail",{})
+    if detail.get("cordPixels",0)<40 or detail.get("normalMaps",0)<1:
+        raise ValueError("missing hoodie detail texture")
+    print("MAKEHUMAN_DETAIL_OK",detail,flush=True)
     # Use the authored in-place velocity, not a guessed stride distance.
     speeds={}
     for a in doc.get("animations",[]):
@@ -114,6 +118,7 @@ function ankleFor(rig, side, toes, pitch) {''')
             index=site/"index.html"
             index.write_text(index.read_text().replace("https://cdn.jsdelivr.net/npm/three@0.170.0/","./vendor/three/"))
             shutil.copyfile(ROOT/"export_makehuman.cjs",work/"export.cjs")
+            shutil.copyfile(ROOT/"hero_detail.js",work/"hero_detail.js")
             server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(QuietHandler,directory=str(site)))
             threading.Thread(target=server.serve_forever,daemon=True).start()
             target=work/"hero.glb"
