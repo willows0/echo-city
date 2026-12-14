@@ -34,6 +34,7 @@ var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var day_time := 16.0
 var started := false
+var run_toggle:Button
 var traffic:Array[Dictionary]=[]
 var contact_shadows: Array[Dictionary] = []
 var shadow_material: ShaderMaterial
@@ -421,11 +422,14 @@ func create_hud() -> void:
 	hud.add_child(interact_button)
 	anchor(interact_button,Vector4(1,1,1,1),Vector4(-250,-96,-24,-26))
 	interact_button.pressed.connect(interact)
-	var run:=button("Corri")
-	hud.add_child(run)
-	anchor(run,Vector4(1,1,1,1),Vector4(-160,-168,-24,-108))
-	run.button_down.connect(func():player.running=true)
-	run.button_up.connect(func():player.running=false)
+	run_toggle=button("Corri")
+	run_toggle.toggle_mode=true
+	hud.add_child(run_toggle)
+	anchor(run_toggle,Vector4(1,1,1,1),Vector4(-160,-168,-24,-108))
+	run_toggle.toggled.connect(func(enabled:bool):
+		player.running=enabled
+		run_toggle.text="Cammina" if enabled else "Corri"
+	)
 	var stick:=Panel.new()
 	hud.add_child(stick)
 	anchor(stick,Vector4(0,1,0,1),Vector4(28,-204,204,-28))
@@ -463,6 +467,8 @@ func show_panel(title:String,body:String,actions:Array) -> void:
 	player.active=false
 	player.move_input=Vector2.ZERO
 	player.running=false
+	run_toggle.set_pressed_no_signal(false)
+	run_toggle.text="Corri"
 	move_finger=-1
 	look_finger=-1
 	knob.position=Vector2(52,52)
@@ -559,7 +565,7 @@ func _process(dt:float) -> void:
 	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
 	env.ambient_light_energy=0.40+daylight*0.48
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
-	clock_label.text="%02d:%02d · Aurora · 0.2.0" % [int(day_time),int(fmod(day_time,1.0)*60)]
+	clock_label.text="%02d:%02d · Aurora · 0.2.1" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:
 	if modal:
@@ -736,7 +742,7 @@ func street_upgrade() -> void:
 			block(Vector3(x,0.78,z),Vector3(0.51,0.08,0.51),Color("323b35"))
 
 func show_credits() -> void:
-	show_panel("Crediti grafici","Protagonista opzionale: Ara 3D Gen, MakeHuman CC0, animazioni CMU Graphics Lab. Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant, Executive Sedan, Hot Hatchback, Young Staked Tree. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
+	show_panel("Crediti grafici","Protagonista: Man in Hoodie, Vinish.dev CC BY 4.0; animazioni opzionalmente retargetizzate con Ara 3D Gen e CMU Graphics Lab. Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant, Executive Sedan, Hot Hatchback, Young Staked Tree. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
 
 func person_collision(npc:Node3D) -> void:
 	var body:=StaticBody3D.new()
@@ -886,7 +892,7 @@ func create_traffic() -> void:
 		var ext:=model_extent(car)
 		if ext.x>ext.z:
 			car.rotation.y=PI/2
-		if dir>0.0:
+		if dir<0.0:
 			car.rotation.y+=PI
 		car.scale=Vector3.ONE*(4.3/maxf(maxf(ext.x,ext.z),0.1))
 		add_contact_shadow(root,2.4,4.8,0.35)
