@@ -85,3 +85,6 @@ Build-time browser export from pinned CharacterCreator e41b9b4368fe923ea2d83e4e6
 
 ## V0.2.5 — MakeHuman refinement
 Keep the same rig and original authored foot-plant animation. Export textures up to 2048 px (no invented higher-resolution source details); read in-place motion speed from GLB extras and use it to synchronize playback with measured movement, accounting for character scale. Improve fabric/skin material roughness, lower camera, smooth transitions and test walk, run, return to idle. The build rejects missing MakeHuman or animation metadata to keep the current live deployment intact. No paid services. Device visual validation is still required.
+
+## V0.2.6 — stance refinement
+Patch pinned CharacterCreator analytic IK before baking: target idle toe span 18–23 cm, inward walk/run stance target, limited toe-yaw correction preserving pitch and toe-off, relaxed elbows. Validate actual idle foot span and yaw in Godot (0.12–0.29 m, <=15 degrees), require walk/run/idle transitions. Slightly darker skin tint and lower daylight exposure; shorten fullscreen label. Free CC0 asset generation, no paid API. Motion and photorealism still require device review. Previous live deployment remains if tests fail.
