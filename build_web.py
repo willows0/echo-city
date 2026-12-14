@@ -18,7 +18,7 @@ def godot_run(binary, *args):
 
 subprocess.run([sys.executable, str(ROOT / "fetch_assets.py")], check=True)
 subprocess.run([sys.executable, str(ROOT / "fetch_surfaces.py")], check=True)
-# Retargeted hero disabled: the previous export lacked toe bones.
+subprocess.run([sys.executable, str(ROOT / "export_makehuman.py")], check=True)
 
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td)
