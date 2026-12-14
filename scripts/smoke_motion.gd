@@ -33,5 +33,9 @@ func verify_motion() -> void:
 		print("ECHO_MOTION_FAIL locomotion transition")
 		quit(1)
 		return
+	if player.in_district(Vector3(90,0,0)) or not player.in_district(Vector3(0,0.12,12)):
+		print("ECHO_MOTION_FAIL district bounds")
+		quit(1)
+		return
 	print("ECHO_MOTION_OK")
 	quit()
