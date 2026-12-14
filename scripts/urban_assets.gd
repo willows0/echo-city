@@ -68,9 +68,10 @@ static func animate(ap:AnimationPlayer,speed:float) -> void:
 	if speed>0.14 or (previous!="idle" and speed>0.07):
 		wanted="run" if speed>2.35 or (previous=="run" and speed>2.05) else "walk"
 	ap.set_meta("echo_motion",wanted)
-	var stance=ap.get_meta("echo_stance",null)
-	if is_instance_valid(stance):
-		stance.running_weight=clampf((speed-1.30)/2.0,0.0,1.0)
+	if ap.has_meta("echo_stance"):
+		var stance=ap.get_meta("echo_stance")
+		if is_instance_valid(stance):
+			stance.running_weight=clampf((speed-1.30)/2.0,0.0,1.0)
 	var name:=clip(ap,wanted)
 	if name==&"":
 		return
