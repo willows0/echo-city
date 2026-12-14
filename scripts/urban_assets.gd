@@ -145,7 +145,7 @@ static func refine_materials(node:Node) -> void:
 					m.metallic_specular=0.22
 					if m.normal_texture!=null:
 						m.normal_enabled=true
-						m.normal_scale=0.72
+						m.normal_scale=0.45 if "jeans" in label else 0.72
 				elif "skin" in label or "body" in label:
 					m.metallic=0.0
 					m.roughness=0.72
