@@ -79,3 +79,6 @@ Original male hoodie GLB and original clips restored, retarget and experimental 
 
 ## V0.2.3
 Restrict player to authored district; migrate out-of-district saved positions without resetting quests; add return-to-plaza phone action. Matte asphalt, shorter midday shadows. Optional `assets/urban/hero_scan.glb` supports a separately supplied licensed rigged photogrammetry asset with in-place idle/walk/run clips, +Y up, -Z forward, and metres. Do not publish a candidate until its appearance, animations, license and mobile performance are verified; no scan is bundled. The prior male hoodie model remains the fallback. The build integration test covers walk/run and district bounds, not photorealism.
+
+## V0.2.4 — MakeHuman/MPFB (free)
+Build-time browser export from pinned CharacterCreator e41b9b4368fe923ea2d83e4e635b898ce233d815. Male, charcoal hoodie with hood down, jeans, shoes and short hair. Baked body, hidden skin removed, 60fps idle/walk/run procedural clips, 1K textures, CC0 outputs. No paid API or Mixamo login. Build only adopts the export after GLB outfit/rig/texture checks and Godot walk/run integration test; old model is fallback if export is unavailable. Visual realism and device performance remain unverified.
