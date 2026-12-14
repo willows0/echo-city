@@ -14,6 +14,7 @@ const fs = require('node:fs/promises');
     page.on('pageerror',e=>console.log('MPFB_PAGE_ERROR',String(e)));
     await page.goto(origin+'/?outfit=hoodie,jeans,shoes',{waitUntil:'domcontentloaded',timeout:45000});
     await page.waitForFunction(()=>window.__ready===true&&typeof window.__export==='function',{},{timeout:90000});
+    await page.addScriptTag({content:await fs.readFile(require('node:path').join(__dirname,'hero_detail.js'),'utf8')});
     const result=await page.evaluate(async()=>{
       await window.__set('sex','male');
       await window.__set('outfit',['briefs','hoodie','jeans','shoes']);
@@ -28,13 +29,15 @@ const fs = require('node:fs/promises');
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const settings=window.__exportSettings();
       if(settings.sex!=='male'||!['hoodie','jeans','shoes'].every(x=>settings.outfit.includes(x))) throw Error('outfit mismatch');
-      const buf=await window.__export({shape:'baked',pose:'rest',animations:['idle','walk','run'],fps:60,textureSize:2048,removeHiddenSkin:true,dynamicMorphs:false,merge:false});
-      const bytes=new Uint8Array(buf);
+      const buf=await window.__export({shape:'baked',pose:'rest',animations:['idle','walk','run'],fps:60,textureSize:2048,removeHiddenSkin:true,dynamicMorphs:true,merge:false});
+      const detailed=await window.echoDetailGLB(buf);
+      const bytes=new Uint8Array(detailed.buffer);
       let binary='';
       for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
-      return btoa(binary);
+      return {data:btoa(binary),stats:detailed.stats};
     });
-    await fs.writeFile(output,Buffer.from(result,'base64'));
+    await fs.writeFile(output,Buffer.from(result.data,'base64'));
+    console.log('ECHO_TEXTURE_DETAIL',JSON.stringify(result.stats));
     console.log('MPFB_BROWSER_EXPORT_OK');
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1)});
