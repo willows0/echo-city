@@ -8,9 +8,9 @@ window.echoPrepareRun=async function(){
   const {skeleton,clip}=new BVHLoader().parse(await raw.text());
   const byName=new Map(skeleton.bones.map(b=>[b.name,b]));
   const tracks=clip.tracks.map(t=>{
-    const m=t.name.match(/\[([^\]]+)\]\.(position|quaternion)$/);
-    if(!m||!byName.has(m[1]))throw Error('unexpected BVH track '+t.name);
-    return {bone:byName.get(m[1]),field:m[2],sample:t.createInterpolant()};
+    const m=t.name.match(/(?:\[([^\]]+)\]|^([^\.]+))\.(position|quaternion)$/);
+    if(!m||!byName.has(m[1]||m[2]))throw Error('unexpected BVH track '+t.name);
+    return {bone:byName.get(m[1]||m[2]),field:m[3],sample:t.createInterpolant()};
   });
   const root=skeleton.bones[0], V=(x,y,z)=>new THREE.Vector3(x,y,z),Q=a=>new THREE.Quaternion(...a);
   const position=name=>{const b=byName.get(name);if(!b)throw Error('missing CMU bone '+name);return b.getWorldPosition(V());};
