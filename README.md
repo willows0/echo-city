@@ -73,3 +73,6 @@ Civilian female protagonist with everyday outfit, no weapons or props, high-deta
 
 ## V0.2.1
 Male Man in Hoodie model (Vinish.dev CC BY 4.0), optional Ara3D locomotion retargeting with the unmodified male model as fallback. Knee pole correction and ankle yaw correction; toggle run mode, increased running speed; reversed traffic-model heading based on user feedback. Device visual validation required; no weapons or combat.
+
+## V0.2.2 — stabilization
+Original male hoodie GLB and original clips restored, retarget and experimental IK disabled for that model (no verified toe bones), extended terrain beneath skyline, daylight, limited camera tilt. Build must exercise walking and running via a headless integration test. Test verifies transitions and speeds, not visual fidelity. Photorealistic male hoodie asset remains unresolved.
