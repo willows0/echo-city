@@ -28,7 +28,7 @@ func _ready() -> void:
 	add_child(collider)
 	avatar = Node3D.new()
 	add_child(avatar)
-	locomotion=Assets.person("hero_real",avatar)
+	locomotion=Assets.person("hero_hoodie_mocap",avatar)
 	if locomotion==null:
 		locomotion=Assets.person("hero",avatar)
 	if locomotion==null:
@@ -68,8 +68,8 @@ func _physics_process(dt: float) -> void:
 		input=input.normalized()*clampf((input.length()-0.12)/0.88,0.0,1.0)
 	var direction := Vector3(input.x,0,input.y).rotated(Vector3.UP,look_yaw)
 	var sprint := running or Input.is_physical_key_pressed(KEY_SHIFT)
-	var speed := 3.30 if sprint else 1.30
-	var acceleration:=3.4 if direction.length()>0.05 else 5.5
+	var speed := 4.0 if sprint else 1.30
+	var acceleration:=(5.0 if sprint else 3.4) if direction.length()>0.05 else 5.5
 	velocity.x = move_toward(velocity.x,direction.x*speed,acceleration*dt)
 	velocity.z = move_toward(velocity.z,direction.z*speed,acceleration*dt)
 	var before:=global_position
@@ -85,7 +85,7 @@ func _physics_process(dt: float) -> void:
 	var cycle_distance:=lerpf(1.13,2.24,run_blend)
 	phase=fposmod(phase+travelled/cycle_distance*TAU,TAU)
 	if locomotion!=null:
-		Assets.animate(locomotion,actual_speed)
+		Assets.animate(locomotion,actual_speed,sprint)
 	else:
 		Human.gait(joints,phase,gait_blend,run_blend)
 	if global_position.y < -2.0:
