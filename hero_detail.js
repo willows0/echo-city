@@ -8,7 +8,7 @@ window.echoDetailGLB=async function(buffer) {
   const bin=new Uint8Array(buffer,binStart,view.getUint32(20+jlen,true));
   const chunks=[bin];
   let length=bin.length;
-  const stats={hoodies:0,cordPixels:0,normalMaps:0,skinDetailPixels:0,denimNormals:0};
+  const stats={hoodies:0,cordPixels:0,normalMaps:0,skinDetailPixels:0,denimNormals:0,foldPixels:0,hairDetail:0};
   const align=n=>(n+3)&~3;
   function accessor(id){
     const a=doc.accessors[id], b=doc.bufferViews[a.bufferView];
@@ -59,13 +59,13 @@ window.echoDetailGLB=async function(buffer) {
       }
       if(!(top-bottom>0.22&&top-bottom<0.85))throw Error('unexpected hoodie torso extent '+bottom+' '+top);
       const span=top-bottom, start=top-span*0.10, end=top-span*0.45;
-      const mask=new Float32Array(w*h), pocket=new Float32Array(w*h);
+      const mask=new Float32Array(w*h), pocket=new Float32Array(w*h), folds=new Float32Array(w*h);
       const count=idx?idx.count:pos.count, vi=i=>idx?idx.at(i):i;
       for(let i=0;i<count;i+=3){
         const ids=[vi(i),vi(i+1),vi(i+2)];
         const P=ids.map(k=>[pos.at(k,0),pos.at(k,1),pos.at(k,2)]);
         if(Math.max(...P.map(v=>v[2]))<=0||Math.max(...ids.map(k=>norm.at(k,2)))<0.12)continue;
-        if(Math.min(...P.map(v=>v[0]))>0.16||Math.max(...P.map(v=>v[0]))<-.16)continue;
+        // Include shoulders in cloth relief.
         const U=ids.map(k=>[uv.at(k,0)*w,uv.at(k,1)*h]);
         const [a,b,c]=U, den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
         if(Math.abs(den)<1e-8)continue;
@@ -76,7 +76,13 @@ window.echoDetailGLB=async function(buffer) {
           const B=((c[1]-a[1])*(x+.5-c[0])+(a[0]-c[0])*(y+.5-c[1]))/den,C=1-A-B;
           if(Math.min(A,B,C)<-.001)continue;
           const X=A*P[0][0]+B*P[1][0]+C*P[2][0],Y=A*P[0][1]+B*P[1][1]+C*P[2][1],Z=A*P[0][2]+B*P[1][2]+C*P[2][2];
-          if(Z<=0||A*norm.at(ids[0],2)+B*norm.at(ids[1],2)+C*norm.at(ids[2],2)<.15)continue;
+          const faceNormal=A*norm.at(ids[0],2)+B*norm.at(ids[1],2)+C*norm.at(ids[2],2);
+          const rel=(Y-bottom)/span, ax=Math.abs(X);
+          const lower=Math.exp(-(((rel-.12)/.12)**2));
+          const shoulder=Math.exp(-(((rel-.82)/.12)**2))*Math.exp(-(((ax-.13)/.13)**2));
+          const wave=Math.sin(75*Y+17*ax+1.6*Math.sin(24*X+5*Z));
+          folds[y*w+x]=Math.max(folds[y*w+x],(.5+.5*wave)*(.11*lower+.08*shoulder));
+          if(Z<=0||faceNormal<.15)continue;
           const t=(start-Y)/(start-end), side=X<0?-1:1, cordEnd=end+side*.009;
           const curve=side*(.033+.012*Math.sin(Math.PI*Math.max(0,Math.min(1,t)))+.005*t);
           const dist=Math.abs(X-curve);
@@ -95,7 +101,9 @@ window.echoDetailGLB=async function(buffer) {
         const k=y*w+x,o=k*4,m=mask[k],p=pocket[k];
         const grain=Math.sin(x*2.7+y*.75)*Math.sin(y*2.9-x*.65);
         const lum=(d[o]*.2126+d[o+1]*.7152+d[o+2]*.0722)/255;
-        height[k]=lum*.14+grain*.009+m*.19+p*.035;
+        const fold=folds[k];
+        height[k]=lum*.14+grain*.009+m*.19+p*.035+fold;
+        if(fold>.014){stats.foldPixels++;for(let ch=0;ch<3;ch++)d[o+ch]=Math.min(255,Math.round(d[o+ch]*(.96+.65*fold)));}
         if(m>.15){cordPixels++;const shade=0.68+0.65*m;for(let ch=0;ch<3;ch++)d[o+ch]=Math.min(255,d[o+ch]*shade+7*m);}
         if(p>0)for(let ch=0;ch<3;ch++)d[o+ch]=Math.max(0,d[o+ch]*(1-.20*p));
       }
@@ -193,6 +201,30 @@ window.echoDetailGLB=async function(buffer) {
       ctx.putImageData(out,0,0);
       mat.normalTexture={index:await appendTexture(canvas,old,'Echo denim weave relief'),scale:.48};
       stats.denimNormals++;
+    }
+  }
+  const seenHair=new Set();
+  for(const mesh of doc.meshes){
+    if(!/hair/i.test(mesh.name||''))continue;
+    for(const prim of mesh.primitives){
+      if(seenHair.has(prim.material))continue;
+      const mat=doc.materials[prim.material],pbr=mat?.pbrMetallicRoughness,old=pbr?.baseColorTexture?.index;
+      if(old===undefined)continue;
+      const image=await loadImage(old),canvas=document.createElement('canvas');
+      canvas.width=Math.min(image.width,2048);canvas.height=Math.min(image.height,2048);
+      const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(image,0,0,w,h);image.close();
+      const p=ctx.getImageData(0,0,w,h),d=p.data,src=new Uint8ClampedArray(d);
+      for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+        const i=(y*w+x)*4;if(src[i+3]<120)continue;
+        for(let c=0;c<3;c++){
+          const avg=(src[i-4+c]+src[i+4+c]+src[i-w*4+c]+src[i+w*4+c])/4;
+          d[i+c]=Math.max(0,Math.min(255,src[i+c]+.42*(src[i+c]-avg)));
+        }
+      }
+      ctx.putImageData(p,0,0);pbr.baseColorTexture={...pbr.baseColorTexture,index:await appendTexture(canvas,old,'Echo hair strand definition')};
+      pbr.roughnessFactor=.80;pbr.metallicFactor=0;
+      seenHair.add(prim.material);stats.hairDetail++;
     }
   }
   if(!stats.hoodies||!stats.normalMaps)throw Error('hoodie material not found');
