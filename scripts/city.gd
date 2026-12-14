@@ -43,6 +43,7 @@ func _ready() -> void:
 	add_child(player)
 	player.position=Vector3(0,0.1,12)
 	load_game()
+	player.update_camera(false)
 	marker=sign3d("",Vector3.ZERO,42)
 	marker.modulate=Color("f4d396")
 	create_hud()
@@ -60,6 +61,7 @@ func material(color: Color) -> StandardMaterial3D:
 		var m:=StandardMaterial3D.new()
 		m.albedo_color=color
 		m.roughness=0.85
+		m.cull_mode=BaseMaterial3D.CULL_DISABLED
 		mats[key]=m
 	return mats[key]
 
@@ -106,7 +108,8 @@ func sign3d(words:String,pos:Vector3,size:=38) -> Label3D:
 
 func create_world() -> void:
 	env=Environment.new()
-	env.background_mode=Environment.BG_SKY
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("9fb9cd")
 	var sky:=Sky.new()
 	sky_mat=ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color=Color("527a9c")
@@ -117,14 +120,14 @@ func create_world() -> void:
 	env.sky=sky
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("bac8d4")
-	env.ambient_light_energy=0.6
+	env.ambient_light_energy=0.85
 	var world:=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-42,-40,0)
 	sun.light_energy=1.1
-	sun.shadow_enabled=true
+	sun.shadow_enabled=not OS.has_feature("web")
 	sun.directional_shadow_max_distance=65.0
 	add_child(sun)
 	var ground:=block(Vector3(0,-0.25,-15),Vector3(156,0.5,160),Color("4b4d50"),true)
@@ -142,7 +145,8 @@ func create_world() -> void:
 	asphalt.albedo_texture=tex
 	asphalt.uv1_scale=Vector3(75,75,1)
 	asphalt.roughness=0.97
-	ground.material_override=asphalt
+	if not OS.has_feature("web"):
+		ground.material_override=asphalt
 	for x in [-60,-30,0,30,60]:
 		for z in range(-85,63,5):
 			block(Vector3(x,0.012,z),Vector3(0.12,0.02,2.1),Color("c4c3b9"))
@@ -185,11 +189,12 @@ func create_world() -> void:
 		sign3d(QUESTS[i]["place"],p+Vector3(2.8,2.4,0),32)
 	block(Vector3(0,0.55,-58),Vector3(0.55,1.1,0.35),Color("575d60"))
 	block(Vector3(0,1.17,-58),Vector3(0.60,0.35,0.30),Color("3a4b51"))
-	for i in range(12):
+	for i in range(6):
 		var npc:=Node3D.new()
 		npc.position=Vector3([-60,-30,0,30,60][i%5]+3,0,-80+i*11)
 		add_child(npc)
 		Human.build(npc,Color.from_hsv(rng.randf(),0.20,0.53))
+	street_details()
 	# Batch windows: one mesh submission instead of thousands of nodes.
 	windows=MultiMeshInstance3D.new()
 	var mm:=MultiMesh.new()
@@ -202,6 +207,7 @@ func create_world() -> void:
 		mm.set_instance_transform(i,window_transforms[i])
 	windows.multimesh=mm
 	var glass:=StandardMaterial3D.new()
+	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
 	glass.albedo_color=Color("415560")
 	glass.metallic=0.25
 	glass.roughness=0.28
@@ -278,7 +284,7 @@ func create_hud() -> void:
 	var info:=PanelContainer.new()
 	hud.add_child(info)
 	info.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	anchor(info,Vector4(0,0,0,0),Vector4(22,20,560,114))
+	anchor(info,Vector4(0,0,0,0),Vector4(14,12,440,92))
 	info.add_theme_stylebox_override("panel",style(Color(0.08,0.11,0.14,0.87)))
 	var v:=VBoxContainer.new()
 	info.add_child(v)
@@ -292,13 +298,17 @@ func create_hud() -> void:
 	v.add_child(distance_label)
 	clock_label=Label.new()
 	hud.add_child(clock_label)
-	anchor(clock_label,Vector4(1,0,1,0),Vector4(-215,20,-24,52))
+	anchor(clock_label,Vector4(1,0,1,0),Vector4(-190,12,-16,42))
 	clock_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var phone:=button("Telefono · M")
+	var phone:=button("Telefono")
 	hud.add_child(phone)
-	anchor(phone,Vector4(1,0,1,0),Vector4(-230,64,-24,124))
+	anchor(phone,Vector4(1,0,1,0),Vector4(-180,48,-16,102))
 	phone.pressed.connect(show_phone)
-	interact_button=button("Interagisci · E")
+	var full:=button("Schermo intero")
+	hud.add_child(full)
+	anchor(full,Vector4(1,0,1,0),Vector4(-180,108,-16,162))
+	full.pressed.connect(func():DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN))
+	interact_button=button("Parla / Interagisci")
 	hud.add_child(interact_button)
 	anchor(interact_button,Vector4(1,1,1,1),Vector4(-250,-96,-24,-26))
 	interact_button.pressed.connect(interact)
@@ -320,7 +330,7 @@ func create_hud() -> void:
 	knob.add_theme_stylebox_override("panel",style(Color(0.8,0.83,0.84,0.67),36))
 	panel=PanelContainer.new()
 	hud.add_child(panel)
-	anchor(panel,Vector4(0.5,0.5,0.5,0.5),Vector4(-340,-225,340,225))
+	anchor(panel,Vector4(0.5,0.5,0.5,0.5),Vector4(-320,-215,320,215))
 	panel.add_theme_stylebox_override("panel",style(Color("18232b"),18))
 	var content:=VBoxContainer.new()
 	content.add_theme_constant_override("separation",14)
@@ -414,9 +424,9 @@ func _process(dt:float) -> void:
 		var delta:Vector3=QUESTS[quest]["pos"]-player.position
 		var distance:=Vector2(delta.x,delta.z).length()
 		var relative:=wrapf(atan2(-delta.x,-delta.z)-player.look_yaw,-PI,PI)
-		var arrow:="↑" if abs(relative)<0.6 else ("←" if relative>0 else "→")
+		var arrow:="AVANTI" if abs(relative)<0.6 else ("SINISTRA" if relative>0 else "DESTRA")
 		if abs(relative)>2.6:
-			arrow="↓"
+			arrow="INDIETRO"
 		distance_label.text="%s  %s  ·  %d m" % [arrow,QUESTS[quest]["place"],int(distance)]
 		interact_button.visible=distance<4.2 and not modal
 	else:
@@ -432,7 +442,8 @@ func _process(dt:float) -> void:
 	var daylight:=clampf(sin((day_time-6.0)*PI/12.0),0.0,1.0)
 	sun.light_energy=0.06+daylight*1.2
 	sun.rotation_degrees=Vector3(-maxf(8.0,daylight*65.0),day_time*15.0,0)
-	env.ambient_light_energy=0.22+daylight*0.48
+	env.ambient_light_energy=0.45+daylight*0.45
+	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
 	clock_label.text="%02d:%02d · Aurora" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:
@@ -495,3 +506,43 @@ func load_game() -> void:
 func _notification(what:int) -> void:
 	if (what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_CLOSE_REQUEST) and is_instance_valid(player) and started:
 		save_game()
+
+# Small-scale street furniture, parked vehicles and a civic plaza.
+func street_details() -> void:
+	for p in [Vector3(-3.9,0,7),Vector3(3.9,0,-8),Vector3(-3.9,0,-22),Vector3(3.9,0,-43),Vector3(26.1,0,-20)]:
+		parked_car(p,[Color("526b7a"),Color("c0bdb7"),Color("34484b")][rng.randi_range(0,2)])
+	for z in [6,-6,-18,-42]:
+		for x in [-5.4,5.4]:
+			block(Vector3(x,0.075,z),Vector3(1.05,0.15,2.0),Color("8f8b80"))
+			tree(Vector3(x,0.15,z))
+	for x in [-4.6,4.6]:
+		block(Vector3(x,0.23,-12),Vector3(1.3,0.46,2.2),Color("807b6c"))
+		block(Vector3(x,0.48,-12),Vector3(1.45,0.11,2.35),Color("969182"))
+	# Public-transport stops: canopy, glazed side and sign.
+	for x in [-4.5,4.5]:
+		for z in [-28.0,-25.5]:
+			cylinder(Vector3(x,1.25,z),0.055,2.5,Color("50565a"))
+		block(Vector3(x,2.58,-26.75),Vector3(1.35,0.10,3.0),Color("3e555c"))
+		block(Vector3(x,0.49,-26.75),Vector3(0.45,0.12,2.15),Color("a68c68"))
+		sign3d("AURORA · BUS",Vector3(x,2.8,-26.75),26)
+
+func parked_car(p:Vector3,color:Color) -> void:
+	block(p+Vector3(0,0.49,0),Vector3(1.70,0.55,3.85),color,true)
+	block(p+Vector3(0,0.90,0.12),Vector3(1.54,0.42,2.10),Color("344852"))
+	block(p+Vector3(0,1.14,0.12),Vector3(1.48,0.10,1.85),color)
+	block(p+Vector3(0,0.28,-1.92),Vector3(1.62,0.19,0.12),Color("3a3e40"))
+	for side in [-1,1]:
+		for z in [-1.25,1.25]:
+			var wheel:=MeshInstance3D.new()
+			var tire:=CylinderMesh.new()
+			tire.top_radius=0.33
+			tire.bottom_radius=0.33
+			tire.height=0.21
+			tire.radial_segments=16
+			wheel.mesh=tire
+			wheel.rotation.z=PI/2
+			wheel.position=p+Vector3(side*0.83,0.33,z)
+			wheel.material_override=material(Color("25282b"))
+			add_child(wheel)
+		block(p+Vector3(side*0.56,0.57,-1.94),Vector3(0.35,0.15,0.05),Color("e7e5d6"))
+		block(p+Vector3(side*0.56,0.57,1.94),Vector3(0.35,0.13,0.05),Color("a33c36"))

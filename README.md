@@ -1,12 +1,12 @@
 # ECHO CITY — I segreti della metropoli
 
-**Versione 0.1.1 · prototipo 3D narrativo per Android, offline**
+**Versione 0.1.3 · prototipo 3D narrativo per Android, offline**
 
 Un messaggio sconosciuto conduce il protagonista alla scoperta di un archivio urbano dimenticato. Il gioco è privo di armi, combattimenti e violenza. La progressione avviene attraverso esplorazione, dialoghi e un enigma.
 
 ## Avvio in Godot
 
-1. Installa Godot 4.3 o una versione 4.x compatibile (edizione standard, non .NET).
+1. Installa Godot 4.4.1 o una versione 4.x compatibile (edizione standard, non .NET).
 2. Estrai l'intera cartella, quindi importa `project.godot` dal Project Manager.
 3. Premi F6 con la scena `scenes/main.tscn` aperta, oppure F5 per avviare il progetto.
 
@@ -46,3 +46,6 @@ Prossimo obiettivo: test su Android, sostituzione delle geometrie provvisorie co
 
 ## Direzione artistica realistica
 Vedi `ART_DIRECTION.md`. Questa revisione introduce cielo procedurale, materiali differenziati, finestre in MultiMesh, figure con proporzioni umane e movimento rudimentale delle gambe e braccia. Il realismo finale richiede modelli e texture di produzione. `scripts/human.gd` contiene la figura procedurale condivisa.
+
+## V0.1.3
+Camera esplicita con controllo delle collisioni, recupero caduta, rendering web semplificato (senza ombre dinamiche), formato adattivo, veicoli parcheggiati e arredo urbano. Non ancora verificato su Android; asset ancora procedurali.

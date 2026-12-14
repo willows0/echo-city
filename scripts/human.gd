@@ -12,6 +12,7 @@ static func ellipsoid(root: Node3D, p: Vector3, radii: Vector3, color: Color) ->
 	obj.position = p
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 0.87
 	obj.material_override = mat
 	root.add_child(obj)
@@ -28,6 +29,7 @@ static func limb(root: Node3D, a: Vector3, b: Vector3, radius: float, color: Col
 	obj.position = (a+b)*0.5
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 0.85
 	obj.material_override = mat
 	root.add_child(obj)

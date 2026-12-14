@@ -1,9 +1,9 @@
-"""Download pinned official Godot 4.3 binaries, validate the project, export Web."""
+"""Download pinned official Godot 4.4.1 binaries, validate the project, export Web."""
 from pathlib import Path
 import os, shutil, subprocess, tempfile, zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "4.3-stable"
+VERSION = "4.4.1-stable"
 NAME = "Godot_v" + VERSION
 BASE = "https://github.com/godotengine/godot-builds/releases/download/" + VERSION + "/"
 
@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as td:
     with zipfile.ZipFile(archive) as z:
         z.extract(binary.name, tmp)
     binary.chmod(0o755)
-    templates = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "godot/export_templates/4.3.stable"
+    templates = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "godot/export_templates/4.4.1.stable"
     templates.mkdir(parents=True, exist_ok=True)
     if not (templates / "web_nothreads_release.zip").exists():
         download(BASE + NAME + "_export_templates.tpz", tmp / "templates.tpz")
@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as td:
     out.mkdir(exist_ok=True)
     # Import resources and execute a short headless smoke test before export.
     godot_run(binary, "--editor", "--import")
-    godot_run(binary, "--quit-after", "5")
+    godot_run(binary, "--quit-after", "30")
     godot_run(binary, "--export-release", "Web", str(out / "index.html"))
     for name in ("index.html", "index.wasm", "index.pck", "index.js"):
         if not (out / name).is_file():
