@@ -82,3 +82,6 @@ Restrict player to authored district; migrate out-of-district saved positions wi
 
 ## V0.2.4 — MakeHuman/MPFB (free)
 Build-time browser export from pinned CharacterCreator e41b9b4368fe923ea2d83e4e635b898ce233d815. Male, charcoal hoodie with hood down, jeans, shoes and short hair. Baked body, hidden skin removed, 60fps idle/walk/run procedural clips, 1K textures, CC0 outputs. No paid API or Mixamo login. Build only adopts the export after GLB outfit/rig/texture checks and Godot walk/run integration test; old model is fallback if export is unavailable. Visual realism and device performance remain unverified.
+
+## V0.2.5 — MakeHuman refinement
+Keep the same rig and original authored foot-plant animation. Export textures up to 2048 px (no invented higher-resolution source details); read in-place motion speed from GLB extras and use it to synchronize playback with measured movement, accounting for character scale. Improve fabric/skin material roughness, lower camera, smooth transitions and test walk, run, return to idle. The build rejects missing MakeHuman or animation metadata to keep the current live deployment intact. No paid services. Device visual validation is still required.
