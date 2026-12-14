@@ -91,3 +91,6 @@ Patch pinned CharacterCreator analytic IK before baking: target idle toe span 18
 
 ## V0.2.7 — character detail
 Preserve verified MakeHuman stance and rig. Build-only GLB UV projection adds hoodie drawstring and pocket details plus a subtle knitted normal map; export original facial blink morphs and use a lightweight runtime blink. Validate actual texture detail, rig, blink targets, idle foot span and locomotion before deployment. No paid services. Approved photorealistic concept is a visual target, not a delivered photorealistic 3D scan.
+
+## V0.2.8 — adult character
+Subtle adult face and body morphs baked on MakeHuman; short04 hairstyle, darker denim and sneakers. Lower-face UV projection for subtle stubble shadow when the geometry matches, optional denim normal detail. Maintain the same rig, foot alignment, blink and locomotion tests. No paid services. Not a photorealistic scan; visual validation on device is required.
