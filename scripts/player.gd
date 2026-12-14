@@ -141,10 +141,10 @@ func collect_blink_targets(node:Node) -> void:
 	if node is MeshInstance3D:
 		var inst:=node as MeshInstance3D
 		if inst.mesh!=null:
-			for i in range(inst.get_blend_shape_count()):
-				var label:=String(inst.mesh.get_blend_shape_name(i)).to_lower()
-				if label=="blink_left" or label=="blink_right":
-					blink_targets.append({"mesh":inst,"index":i})
+			for label in [&"blink_left",&"blink_right"]:
+				var index:=inst.find_blend_shape_by_name(label)
+				if index>=0:
+					blink_targets.append({"mesh":inst,"index":index})
 	for child in node.get_children():
 		collect_blink_targets(child)
 
