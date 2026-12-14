@@ -7,3 +7,6 @@
 export_credentials.cfg
 
 web-build/
+
+assets/urban/*.glb
+assets/urban/*.tmp

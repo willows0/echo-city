@@ -1,6 +1,7 @@
 extends Node3D
 const Player = preload("res://scripts/player.gd")
 const Human = preload("res://scripts/human.gd")
+const Assets = preload("res://scripts/urban_assets.gd")
 const SAVE_PATH = "user://echo_city_v1.json"
 const QUESTS = [
 	{"title":"Il messaggio misterioso","place":"Piazza Aurora","pos":Vector3(0,0,-12),"speaker":"Nora","dialog":"Il messaggio era mio. Ho trovato una fotografia di una stazione che non compare più sulle mappe. Elia, il fotografo, sa qualcosa. Cercalo alla Galleria Nord."},
@@ -202,7 +203,9 @@ func create_world() -> void:
 		var npc:=Node3D.new()
 		npc.position=p
 		add_child(npc)
-		Human.build(npc,[Color("8a6957"),Color("516b80"),Color("746379")][i])
+		var actor:=Assets.person(["nora","elia","nora"][i],npc)
+		if actor==null:
+			Human.build(npc,[Color("8a6957"),Color("516b80"),Color("746379")][i])
 		sign3d(QUESTS[i]["place"],p+Vector3(2.8,2.4,0),32)
 	block(Vector3(0,0.55,-58),Vector3(0.55,1.1,0.35),Color("575d60"))
 	block(Vector3(0,1.17,-58),Vector3(0.60,0.35,0.30),Color("3a4b51"))
@@ -210,9 +213,12 @@ func create_world() -> void:
 		var npc:=Node3D.new()
 		npc.position=Vector3([-60,-30,0,30,60][i%5]+3,0,-80+i*11)
 		add_child(npc)
-		var rig:=Human.build(npc,Color.from_hsv(rng.randf(),0.20,0.53))
+		var actor:=Assets.person(["hero","nora","elia"][i%3],npc)
+		var rig:Array[Node3D]=[]
+		if actor==null:
+			rig=Human.build(npc,Color.from_hsv(rng.randf(),0.20,0.53))
 		var origin:=npc.position
-		pedestrians.append({"node":npc,"rig":rig,"origin":origin,"phase":float(i)*0.31})
+		pedestrians.append({"node":npc,"rig":rig,"actor":actor,"origin":origin,"phase":float(i)*0.31})
 	street_details()
 	street_upgrade()
 	# Batch windows: one mesh submission instead of thousands of nodes.
@@ -240,6 +246,22 @@ func building(p:Vector3) -> void:
 	var w:=rng.randf_range(7.5,9.0)
 	var palette:=[Color("969a98"),Color("b8ad99"),Color("8d969b"),Color("b1a59c")]
 	var tint:Color=palette[rng.randi_range(0,3)]
+	# Replace the nearest buildings with textured mesh scenes, retaining the footprint.
+	if absf(p.x)<11.0 and p.z>-50.0 and p.z<25.0:
+		var variant:=0 if p.x<0.0 else 1
+		var real_model:=Assets.instance_model("block1" if variant==0 else "block2",self)
+		if real_model!=null:
+			var size:=Vector3(14.72,23.18,13.61) if variant==0 else Vector3(11.22,19.98,12.61)
+			real_model.position=p
+			real_model.scale=Vector3(w/size.x,h/size.y,w/size.z)
+			if p.x<0.0:
+				real_model.rotation.y=PI/2
+				real_model.scale=Vector3(w/size.x,h/size.y,w/size.z)
+			else:
+				real_model.rotation.y=-PI/2
+			var bounds:=block(p+Vector3(0,h/2,0),Vector3(w,h,w),Color.WHITE,true)
+			bounds.visible=false
+			return
 	var facade:=block(p+Vector3(0,h/2,0),Vector3(w,h,w),tint,true)
 	var custom:=facade_material.duplicate() as ShaderMaterial
 	custom.set_shader_parameter("tint",tint)
@@ -407,7 +429,7 @@ func show_phone() -> void:
 		body+="\n\nProssima tappa: "+QUESTS[quest]["place"]
 	if quest>=3:
 		body+="\n\nIndizio: un sole, una luna e tre stelle."
-	show_panel("Telefono",body,[["Chiudi",close_panel]])
+	show_panel("Telefono",body,[["Crediti grafici",show_credits],["Chiudi",close_panel]])
 
 func interact() -> void:
 	if modal or quest>=QUESTS.size():
@@ -586,7 +608,11 @@ func update_pedestrians(dt:float) -> void:
 		var forward:=cos(t)
 		node.rotation.y=lerp_angle(node.rotation.y,PI if forward>0.0 else 0.0,minf(dt*4.0,1.0))
 		var rig:Array[Node3D]=ped["rig"]
-		Human.gait(rig,t*5.0,minf(absf(forward)*0.85,1.0),0.0)
+		var actor:AnimationPlayer=ped.get("actor")
+		if actor!=null:
+			Assets.animate(actor,absf(forward)*0.575)
+		else:
+			Human.gait(rig,t*5.0,minf(absf(forward)*0.85,1.0),0.0)
 
 func storefront(p:Vector3,w:float) -> void:
 	var side:float=-signf(p.x)
@@ -605,6 +631,10 @@ func storefront(p:Vector3,w:float) -> void:
 	label.modulate=Color("f0dfb8")
 
 func street_upgrade() -> void:
+	for pos in [Vector3(-5.3,0.12,2),Vector3(5.3,0.12,-32)]:
+		var hydrant:=Assets.instance_model("hydrant",self)
+		if hydrant!=null:
+			hydrant.position=pos
 	for z in [-53,-23,7,37]:
 		for side in [-1,1]:
 			var x:=float(side)*5.85
@@ -622,3 +652,6 @@ func street_upgrade() -> void:
 			var x:=float(side)*5.2
 			block(Vector3(x,0.38,z),Vector3(0.48,0.76,0.48),Color("48534b"))
 			block(Vector3(x,0.78,z),Vector3(0.51,0.08,0.51),Color("323b35"))
+
+func show_credits() -> void:
+	show_panel("Crediti grafici","Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])

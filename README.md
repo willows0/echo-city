@@ -52,3 +52,6 @@ Camera esplicita con controllo delle collisioni, recupero caduta, rendering web 
 
 ## V0.1.4
 Andatura procedurale con ginocchia, caviglie e gomiti articolati, fase guidata dalla distanza percorsa, transizioni graduali e NPC in movimento. Superfici procedurali con shader per asfalto, pavimentazione e facciate; vetrine, semafori, cordoli e arredo urbano. Non sono ancora asset umani acquisiti da motion capture né modelli fotorealistici. Collaudo visivo Android necessario.
+
+## V0.1.5 — asset 3D
+Prima di importare il progetto in Godot eseguire `python fetch_assets.py`. La build web lo fa automaticamente. Modelli GLB con rig e clip Idle/Walk/Run e facciate texturizzate vengono integrati se disponibili. La demo conserva le geometrie precedenti come fallback se la fonte non risponde. Crediti nel telefono e in ASSET_CREDITS.md. Clip fornite dall'autore, non motion capture verificato. Prestazioni e resa su Android da verificare.

@@ -1,6 +1,6 @@
 """Download pinned official Godot 4.4.1 binaries, validate the project, export Web."""
 from pathlib import Path
-import os, shutil, subprocess, tempfile, zipfile
+import os, shutil, subprocess, tempfile, zipfile, sys
 
 ROOT = Path(__file__).resolve().parent
 VERSION = "4.4.1-stable"
@@ -15,6 +15,8 @@ def godot_run(binary, *args):
     print(p.stdout, flush=True)
     if p.returncode or "SCRIPT ERROR:" in p.stdout or "Parse Error:" in p.stdout or "ERROR: Failed to load script" in p.stdout:
         raise SystemExit("Godot validation/export failed")
+
+subprocess.run([sys.executable, str(ROOT / "fetch_assets.py")], check=True)
 
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td)

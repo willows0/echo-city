@@ -1,5 +1,7 @@
 extends CharacterBody3D
 const Human = preload("res://scripts/human.gd")
+const Assets = preload("res://scripts/urban_assets.gd")
+var locomotion: AnimationPlayer
 var move_input := Vector2.ZERO
 var look_yaw := 0.0
 var look_pitch := -0.22
@@ -22,7 +24,9 @@ func _ready() -> void:
 	add_child(collider)
 	avatar = Node3D.new()
 	add_child(avatar)
-	joints = Human.build(avatar,Color("526b72"))
+	locomotion=Assets.person("hero",avatar)
+	if locomotion==null:
+		joints=Human.build(avatar,Color("526b72"))
 	floor_snap_length=0.28
 	camera = Camera3D.new()
 	camera.fov=72
@@ -65,7 +69,10 @@ func _physics_process(dt: float) -> void:
 	run_blend=lerpf(run_blend,clampf((actual_speed-1.42)/2.23,0.0,1.0),1.0-exp(-5.0*dt))
 	var cycle_distance:=lerpf(1.13,2.24,run_blend)
 	phase=fposmod(phase+travelled/cycle_distance*TAU,TAU)
-	Human.gait(joints,phase,gait_blend,run_blend)
+	if locomotion!=null:
+		Assets.animate(locomotion,actual_speed)
+	else:
+		Human.gait(joints,phase,gait_blend,run_blend)
 	if global_position.y < -2.0:
 		global_position=Vector3(0,0.15,12)
 		velocity=Vector3.ZERO
