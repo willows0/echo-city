@@ -5,3 +5,5 @@ Tutti i modelli esterni selezionati sono di **vinish.dev** (https://vinish.dev/f
 Gli edifici sono scalati e ruotati per la mappa, le clip hanno velocità adattata. I modelli non sono dichiarati fotorealistici o motion capture. Le risorse sono scaricate al momento della build, con verifica della struttura GLB; in caso di indisponibilità si usa il modello procedurale di riserva. Nessuna risorsa di armi o combattimento.
 
 V0.1.6: Executive Sedan and Hot Hatchback (https://vinish.dev/free-3d-models/realistic-cars), Young Staked Tree (https://vinish.dev/free-3d-models/trees). Vinish.dev, CC BY 4.0; scaled/rotated for the game.
+
+V0.1.7: ambientCG CC0 — Asphalt001, PavingStones011, Concrete012 (https://ambientcg.com/). Maps: color, normal GL, roughness. Skyline and street details original procedural geometry.

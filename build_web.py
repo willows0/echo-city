@@ -17,6 +17,7 @@ def godot_run(binary, *args):
         raise SystemExit("Godot validation/export failed")
 
 subprocess.run([sys.executable, str(ROOT / "fetch_assets.py")], check=True)
+subprocess.run([sys.executable, str(ROOT / "fetch_surfaces.py")], check=True)
 
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td)

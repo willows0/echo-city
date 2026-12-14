@@ -41,6 +41,11 @@ var pedestrians: Array[Dictionary] = []
 var facade_material: ShaderMaterial
 var road_material: ShaderMaterial
 var pavement_material: ShaderMaterial
+var physical_road: StandardMaterial3D
+var physical_paving: StandardMaterial3D
+var physical_stone: StandardMaterial3D
+var skyline_glass:Array[Transform3D]=[]
+var skyline_frames:Array[Transform3D]=[]
 var windows: MultiMeshInstance3D
 var window_transforms: Array[Transform3D] = []
 
@@ -131,7 +136,11 @@ func create_world() -> void:
 	env.sky=sky
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("d4dfe8")
-	env.ambient_light_energy=0.62
+	env.ambient_light_energy=0.76
+	env.adjustment_enabled=true
+	env.adjustment_brightness=1.07
+	env.adjustment_contrast=1.06
+	env.adjustment_saturation=1.05
 	var world:=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
@@ -141,7 +150,7 @@ func create_world() -> void:
 	sun.shadow_enabled=true
 	sun.shadow_bias=0.12
 	sun.shadow_normal_bias=1.1
-	sun.directional_shadow_max_distance=35.0
+	sun.directional_shadow_max_distance=45.0
 	add_child(sun)
 	shadow_mesh=PlaneMesh.new()
 	shadow_mesh.size=Vector2.ONE
@@ -160,6 +169,9 @@ func create_world() -> void:
 	pavement_material.shader=surface_shader
 	pavement_material.set_shader_parameter("tint",Color("a5a29b"))
 	pavement_material.set_shader_parameter("surface_type",1)
+	physical_road=photo_material("asphalt",0.48,Color("d4d0c8"))
+	physical_paving=photo_material("paving",0.70,Color("d4d1cb"))
+	physical_stone=photo_material("stone",0.35,Color.WHITE)
 	var ground:=block(Vector3(0,-0.25,-15),Vector3(156,0.5,160),Color("4b4d50"),true)
 	# Original procedural asphalt, small grain, no external assets.
 	var noise:=FastNoiseLite.new()
@@ -175,7 +187,10 @@ func create_world() -> void:
 	asphalt.albedo_texture=tex
 	asphalt.uv1_scale=Vector3(75,75,1)
 	asphalt.roughness=0.97
-	ground.material_override=road_material
+	if physical_road!=null:
+		ground.material_override=physical_road
+	else:
+		ground.material_override=road_material
 	for x in [-60,-30,0,30,60]:
 		for z in range(-85,63,5):
 			block(Vector3(x,0.012,z),Vector3(0.12,0.02,2.1),Color("c4c3b9"))
@@ -185,10 +200,15 @@ func create_world() -> void:
 	for x in [-45,-15,15,45]:
 		for z in [-75,-45,-15,15,45]:
 			var pavement:=block(Vector3(x,0.055,z),Vector3(23,0.11,23),Color("aaa8a1"),true)
-			pavement.material_override=pavement_material
+			if physical_paving!=null:
+				pavement.material_override=physical_paving
+			else:
+				pavement.material_override=pavement_material
 			for dx in [-5.7,5.7]:
 				for dz in [-5.7,5.7]:
-					if abs(x)==15 and z==-15 and dx*x<0 and dz<0:
+					if x==15 and z==-15:
+						plaza_garden(Vector3(x+dx,0.11,z+dz))
+					elif abs(x)==15 and z==-15 and dx*x<0 and dz<0:
 						tree(Vector3(x+dx,0.11,z+dz))
 					else:
 						building(Vector3(x+dx,0.11,z+dz))
@@ -203,9 +223,12 @@ func create_world() -> void:
 			block(Vector3(x+0.64,4.27,z),Vector3(0.32,0.035,0.19),Color("e7debd"))
 			block(Vector3(x,0.32,z+2),Vector3(1.6,0.10,0.42),Color("756451"))
 	for i in range(24):
-		var a:=TAU*float(i)/24.0
-		var h:=rng.randf_range(22,58)
-		block(Vector3(cos(a)*92,h/2,sin(a)*92-15),Vector3(11,h,12),Color("7d8992"))
+		var angle:=TAU*float(i)/24.0
+		var distance:=rng.randf_range(92.0,108.0)
+		var center:=Vector3(cos(angle)*distance,0,sin(angle)*distance-15)
+		skyline_tower(center,rng.randf_range(10.0,16.0),rng.randi_range(7,17),i)
+	batch_skyline(skyline_glass,Vector3(1.0,1.0,1.0),Color("5a7180"))
+	batch_skyline(skyline_frames,Vector3(1.0,1.0,1.0),Color("b1b8b8"))
 	for x in [-77,77]:
 		block(Vector3(x,2,-15),Vector3(1,4,160),Color.WHITE,true).visible=false
 	for z in [-94,64]:
@@ -237,6 +260,7 @@ func create_world() -> void:
 		pedestrians.append({"node":npc,"rig":rig,"actor":actor,"origin":origin,"phase":float(i)*0.31})
 	street_details()
 	street_upgrade()
+	road_details()
 	# Batch windows: one mesh submission instead of thousands of nodes.
 	windows=MultiMeshInstance3D.new()
 	var mm:=MultiMesh.new()
@@ -283,7 +307,12 @@ func building(p:Vector3) -> void:
 	var facade:=block(p+Vector3(0,h/2,0),Vector3(w,h,w),tint,true)
 	var custom:=facade_material.duplicate() as ShaderMaterial
 	custom.set_shader_parameter("tint",tint)
-	facade.material_override=custom
+	if physical_stone!=null:
+		var wall:=physical_stone.duplicate() as StandardMaterial3D
+		wall.albedo_color=tint.lightened(0.18)
+		facade.material_override=wall
+	else:
+		facade.material_override=custom
 	if absf(p.x)<11.0 and p.z>-50.0 and p.z<25.0:
 		storefront(p,w)
 	block(p+Vector3(0,h+0.12,0),Vector3(w+0.16,0.24,w+0.16),Color("63696a"))
@@ -516,10 +545,10 @@ func _process(dt:float) -> void:
 			if started:
 				save_game()
 	var daylight:=clampf(sin((day_time-6.0)*PI/12.0),0.0,1.0)
-	sun.light_energy=0.15+daylight*1.35
+	sun.light_energy=0.12+daylight*1.28
 	sun.light_color=Color("e5c4a4").lerp(Color("fff3dc"),daylight)
-	sun.rotation_degrees=Vector3(-maxf(8.0,daylight*65.0),day_time*15.0,0)
-	env.ambient_light_energy=0.30+daylight*0.38
+	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
+	env.ambient_light_energy=0.40+daylight*0.48
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
 	clock_label.text="%02d:%02d · Aurora" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
@@ -747,3 +776,88 @@ func model_extent(root:Node3D) -> Vector3:
 	for i in range(1,boxes.size()):
 		bounds=bounds.merge(boxes[i])
 	return bounds.size
+
+func photo_material(key:String,scale_per_meter:float,tint:Color) -> StandardMaterial3D:
+	var base:="res://assets/surfaces/"+key
+	if not ResourceLoader.exists(base+"_color.jpg"):
+		return null
+	var m:=StandardMaterial3D.new()
+	m.albedo_texture=load(base+"_color.jpg") as Texture2D
+	m.albedo_color=tint
+	m.uv1_triplanar=true
+	m.uv1_world_triplanar=true
+	m.uv1_scale=Vector3.ONE*scale_per_meter
+	m.roughness=0.92
+	if ResourceLoader.exists(base+"_roughness.jpg"):
+		m.roughness_texture=load(base+"_roughness.jpg") as Texture2D
+	if ResourceLoader.exists(base+"_normalgl.jpg"):
+		m.normal_enabled=true
+		m.normal_texture=load(base+"_normalgl.jpg") as Texture2D
+		m.normal_scale=0.55
+	return m
+
+func skyline_tower(p:Vector3,w:float,floors:int,variant:int) -> void:
+	var h:=float(floors)*3.25
+	var depth:=w*0.82
+	var palette:=[Color("a7a5a0"),Color("89989d"),Color("ac9c90"),Color("b3b5b2")]
+	block(p+Vector3(0,h/2,0),Vector3(w,h,depth),palette[variant%4])
+	block(p+Vector3(0,h+0.28,0),Vector3(w+0.25,0.56,depth+0.25),Color("858b8e"))
+	block(p+Vector3(0,h+1.6,0),Vector3(w*0.38,2.4,depth*0.4),palette[(variant+1)%4])
+	for floor_i in range(floors):
+		var y:=float(floor_i)*3.25+1.8
+		for side in [-1,1]:
+			for col in range(4):
+				var x:=w*(float(col)-1.5)/4.3
+				skyline_glass.append(Transform3D(Basis.IDENTITY.scaled(Vector3(w/6.0,1.70,0.06)),p+Vector3(x,y,float(side)*(depth/2+0.04))))
+			for col in range(3):
+				var z:=depth*(float(col)-1.0)/3.3
+				skyline_glass.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.06,1.70,depth/4.5)),p+Vector3(float(side)*(w/2+0.04),y,z)))
+			if floor_i%2==0:
+				skyline_frames.append(Transform3D(Basis.IDENTITY.scaled(Vector3(w+0.08,0.16,0.12)),p+Vector3(0,y+1.05,float(side)*depth/2)))
+				skyline_frames.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.12,0.16,depth+0.08)),p+Vector3(float(side)*w/2,y+1.05,0)))
+
+func batch_skyline(items:Array[Transform3D],size:Vector3,color:Color) -> void:
+	if items.is_empty():
+		return
+	var mesh:=BoxMesh.new()
+	mesh.size=size
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=mesh
+	mm.instance_count=items.size()
+	for i in range(items.size()):
+		mm.set_instance_transform(i,items[i])
+	var inst:=MultiMeshInstance3D.new()
+	inst.multimesh=mm
+	inst.material_override=material(color)
+	inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(inst)
+
+func plaza_garden(p:Vector3) -> void:
+	var soil:=block(p+Vector3(0,0.13,0),Vector3(7.5,0.26,7.5),Color("68634e"))
+	block(p+Vector3(0,0.27,0),Vector3(7.25,0.035,7.25),Color("667b45"))
+	for side in [-1,1]:
+		block(p+Vector3(float(side)*3.76,0.26,0),Vector3(0.18,0.36,7.7),Color("b0a99b"))
+		block(p+Vector3(0,0.26,float(side)*3.76),Vector3(7.7,0.36,0.18),Color("b0a99b"))
+	tree(p+Vector3(0,0.25,0))
+	for side in [-1,1]:
+		block(p+Vector3(float(side)*4.3,0.48,0),Vector3(0.55,0.13,2.0),Color("91765a"))
+		block(p+Vector3(float(side)*4.50,0.76,0),Vector3(0.14,0.44,2.0),Color("91765a"))
+
+func road_details() -> void:
+	for z in [-70,-49,-19,11,41]:
+		for side in [-1,1]:
+			var x:=float(side)*3.7
+			var drain:=block(Vector3(x,0.018,z),Vector3(0.55,0.026,0.36),Color("414747"))
+			for j in range(6):
+				block(Vector3(x-0.21+float(j)*0.084,0.034,z),Vector3(0.026,0.012,0.31),Color("212729"))
+		var manhole:=MeshInstance3D.new()
+		var disc:=CylinderMesh.new()
+		disc.top_radius=0.35
+		disc.bottom_radius=0.35
+		disc.height=0.017
+		disc.radial_segments=24
+		manhole.mesh=disc
+		manhole.position=Vector3(1.3,0.015,z+3.0)
+		manhole.material_override=material(Color("686b68"))
+		add_child(manhole)

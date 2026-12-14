@@ -10,3 +10,5 @@ web-build/
 
 assets/urban/*.glb
 assets/urban/*.tmp
+
+assets/surfaces/*.jpg

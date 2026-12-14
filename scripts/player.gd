@@ -31,9 +31,10 @@ func _ready() -> void:
 		joints=Human.build(avatar,Color("526b72"))
 	floor_snap_length=0.28
 	camera = Camera3D.new()
-	camera.fov=66
+	camera.fov=68
+	camera.keep_aspect=Camera3D.KEEP_HEIGHT
 	camera.near=0.12
-	camera.far=240.0
+	camera.far=260.0
 	camera.cull_mask=1048575
 	add_child(camera)
 	camera.top_level=true

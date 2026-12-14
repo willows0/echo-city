@@ -58,3 +58,6 @@ Prima di importare il progetto in Godot eseguire `python fetch_assets.py`. La bu
 
 ## V0.1.6
 Camera più vicina e smorzata, correzione orientamento osservata nella foto, NPC missione ai bordi e con collisioni, pedoni che si fermano davanti al giocatore, più edifici texturizzati, tre auto parcheggiate dettagliate, alberi GLB, cielo con nuvole e ombre di contatto. Risorse scaricate durante la build; nessuna guida o traffico dinamico in questa revisione. Da verificare visivamente e per prestazioni su Android.
+
+## V0.1.7 — PBR urban materials
+Added optional ambientCG CC0 surface maps (1K JPG) for asphalt, paving and stone. The build downloads them with `python fetch_surfaces.py`; procedural fallback remains if unavailable. Added batched distant facades, roof structures, garden plaza and road hardware, adjusted lighting and camera. Browser remains Compatibility renderer; native Android and high-detail characters require separate testing and production assets.
