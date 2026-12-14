@@ -74,7 +74,7 @@ func verify_motion() -> void:
 		quit(1)
 		return
 	print("ECHO_MOTION_RESULT walk=",walk," speed=",walk_speed," run=",run," speed=",run_speed)
-	if not "walk" in walk or not "run" in run or run_speed<walk_speed+0.8:
+	if not "walk" in walk or not "run" in run or run_speed<walk_speed+0.8 or run_speed>3.2:
 		print("ECHO_MOTION_FAIL locomotion transition")
 		quit(1)
 		return
