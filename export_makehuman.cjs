@@ -1,0 +1,38 @@
+// Build-only browser export of the pinned CC0 MakeHuman/MPFB assets.
+const {chromium: playwright} = require('playwright-core');
+const chromium = require('@sparticuz/chromium');
+const fs = require('node:fs/promises');
+(async()=>{
+  const [origin,output]=process.argv.slice(2);
+  const browser=await playwright.launch({executablePath:await chromium.executablePath(),headless:true,args:chromium.args});
+  try {
+    const page=await browser.newPage({viewport:{width:800,height:800}});
+    await page.route('**/*',route=>{
+      const u=route.request().url();
+      return u.startsWith(origin+'/')||u.startsWith('data:')||u.startsWith('blob:')?route.continue():route.abort();
+    });
+    page.on('pageerror',e=>console.log('MPFB_PAGE_ERROR',String(e)));
+    await page.goto(origin+'/?outfit=hoodie,jeans,shoes',{waitUntil:'domcontentloaded',timeout:45000});
+    await page.waitForFunction(()=>window.__ready===true&&typeof window.__export==='function',{},{timeout:90000});
+    const result=await page.evaluate(async()=>{
+      await window.__set('sex','male');
+      await window.__set('outfit',['briefs','hoodie','jeans','shoes']);
+      await window.__set('hair','short02');
+      await window.__set('clothColor',{id:'hoodie',primary:'#3e4248',secondary:'#34363a'});
+      await window.__set('clothColor',{id:'jeans',primary:'#334a67'});
+      await window.__set('clothColor',{id:'shoes',primary:'#d0d2d2',secondary:'#55585e'});
+      window.__set('weight',-0.10);
+      window.__set('muscle',0.10);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const settings=window.__exportSettings();
+      if(settings.sex!=='male'||!['hoodie','jeans','shoes'].every(x=>settings.outfit.includes(x))) throw Error('outfit mismatch');
+      const buf=await window.__export({shape:'baked',pose:'rest',animations:['idle','walk','run'],fps:60,textureSize:1024,removeHiddenSkin:true,dynamicMorphs:false,merge:false});
+      const bytes=new Uint8Array(buf);
+      let binary='';
+      for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
+      return btoa(binary);
+    });
+    await fs.writeFile(output,Buffer.from(result,'base64'));
+    console.log('MPFB_BROWSER_EXPORT_OK');
+  } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exit(1)});
