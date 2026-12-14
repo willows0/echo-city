@@ -51,6 +51,7 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 		if sk!=null:
 			var stance:=Stance.new()
 			stance.name="EchoStance"
+			stance.forward_reference=parent
 			sk.add_child(stance)
 			ap.set_meta("echo_stance",stance)
 	for name in ap.get_animation_list():
