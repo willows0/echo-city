@@ -433,8 +433,6 @@ func _process(dt:float) -> void:
 	sun.light_energy=0.06+daylight*1.2
 	sun.rotation_degrees=Vector3(-maxf(8.0,daylight*65.0),day_time*15.0,0)
 	env.ambient_light_energy=0.22+daylight*0.48
-	sky_mat.sky_top_color=Color("101a2b").lerp(Color("527a9c"),daylight)
-	sky_mat.sky_horizon_color=Color("293443").lerp(Color("d4d8d8"),daylight)
 	clock_label.text="%02d:%02d · Aurora" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:

@@ -5,3 +5,5 @@
 *.keystore
 *.jks
 export_credentials.cfg
+
+web-build/
