@@ -70,3 +70,6 @@ Movement refinement: joystick dead zone, slower walking speed, progressive start
 
 ## V0.2.0
 Civilian female protagonist with everyday outfit, no weapons or props, high-detail mesh attempted first, medium-detail fallback. Ankle yaw correction uses toe/ball bone direction, independent from stance width, preserves heel lift and segment lengths. Logs report recognized toe chains and generated detail. Visual and performance tests on Android remain necessary.
+
+## V0.2.1
+Male Man in Hoodie model (Vinish.dev CC BY 4.0), optional Ara3D locomotion retargeting with the unmodified male model as fallback. Knee pole correction and ankle yaw correction; toggle run mode, increased running speed; reversed traffic-model heading based on user feedback. Device visual validation required; no weapons or combat.
