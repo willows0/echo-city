@@ -44,8 +44,10 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 		model.queue_free()
 		return null
 	# Correct orientation observed in Android screenshot: no extra half turn.
-	model.rotation.y=PI if key=="hero_real" else 0.0
-	if key=="hero_scan":
+	model.rotation.y=PI if key=="hero_real" or key=="hero_makehuman" else 0.0
+	ap.set_meta("echo_asset",key)
+	print("ECHO_PERSON_ASSET ",key)
+	if key=="hero_scan" or key=="hero_makehuman":
 		fit_person(model,1.77)
 	if key=="hero_real":
 		fit_person(model,1.77)
