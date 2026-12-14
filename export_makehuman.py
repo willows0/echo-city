@@ -61,6 +61,45 @@ try:
             if subprocess.check_output(["git","-C",str(src),"rev-parse","HEAD"],text=True).strip()!=PIN:
                 raise ValueError("unexpected source revision")
             site=src/"web"
+            # Tune the original analytic leg IK before baking the animation.
+            clips=site/"animation/clips.js"
+            source=clips.read_text()
+            def replace_once(old,new):
+                global source
+                if source.count(old)!=1:
+                    raise ValueError("Upstream animation patch did not match: "+old[:70])
+                source=source.replace(old,new,1)
+            replace_once(
+                'function ankleFor(rig, side, toes, pitch) {',
+                '''// Echo City: preserve pitch and toe-off while reducing rest-pose toe-out.
+function echoFootYaw(rig, side) {
+  const H = rig.heads, v = vSub(H[`${side}Toes`], H[`${side}Foot`]);
+  const yaw = Math.atan2(v[0], v[2]);
+  return clamp(clamp(yaw, -4 * DEG, 4 * DEG) - yaw, -25 * DEG, 25 * DEG);
+}
+function echoFootRotation(rig, side, pitch) {
+  return qMul(ry(echoFootYaw(rig, side)), rx(pitch));
+}
+function ankleFor(rig, side, toes, pitch) {''')
+            replace_once('qRotate(rx(pitch), vSub(H[`${side}Toes`], H[`${side}Foot`]))',
+                         'qRotate(echoFootRotation(rig, side, pitch), vSub(H[`${side}Toes`], H[`${side}Foot`]))')
+            replace_once('[ft]: rx(pitch), [to]: rx(toePitch)',
+                         '[ft]: echoFootRotation(rig, side, pitch), [to]: echoFootRotation(rig, side, toePitch)')
+            replace_once('narrow: 0.55, zOffset: -0.09,','narrow: 0.90, zOffset: -0.09,')
+            replace_once('narrow: 0.75, ankleSwing: true,','narrow: 0.96, ankleSwing: true,')
+            replace_once('const legs = SIDES.map(side => ({\n      side, contact: 1, maxD: maxReach(rig, side, 1),\n      tgt: { toes: rig.heads[`${side}Toes`], pitch: 0, toePitch: 0, contact: 1 },\n    }));',
+                         '''const center = (rig.heads.leftToes[0] + rig.heads.rightToes[0]) * 0.5;
+    const stance = clamp(rig.hipWidth * 1.10, 0.18, 0.23);
+    const legs = SIDES.map(side => {
+      const t = rig.heads[`${side}Toes`];
+      const x = center + Math.sign(t[0] - center) * stance * 0.5;
+      return { side, contact: 1, maxD: maxReach(rig, side, 1),
+        tgt: { toes: [x, t[1], t[2]], pitch: 0, toePitch: 0, contact: 1 } };
+    });''')
+            replace_once('bend: (16 + 2 * breath) * DEG, shrug: 1 * DEG * breath,',
+                         'bend: (11 + 2 * breath) * DEG, shrug: 1 * DEG * breath,')
+            clips.write_text(source)
+            print("MAKEHUMAN_STANCE_SOURCE_PATCH_OK",flush=True)
             for p in (src/"output").iterdir():
                 if p.is_file():
                     dest=site/p.name
