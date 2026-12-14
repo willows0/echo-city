@@ -8,7 +8,7 @@ window.echoDetailGLB=async function(buffer) {
   const bin=new Uint8Array(buffer,binStart,view.getUint32(20+jlen,true));
   const chunks=[bin];
   let length=bin.length;
-  const stats={hoodies:0,cordPixels:0,normalMaps:0};
+  const stats={hoodies:0,cordPixels:0,normalMaps:0,skinDetailPixels:0,denimNormals:0};
   const align=n=>(n+3)&~3;
   function accessor(id){
     const a=doc.accessors[id], b=doc.bufferViews[a.bufferView];
@@ -115,6 +115,84 @@ window.echoDetailGLB=async function(buffer) {
       mat.normalTexture={index:await appendTexture(nc,old,'Echo knit relief'),scale:.62};
       pbr.roughnessFactor=.88;pbr.metallicFactor=0;
       stats.hoodies++;stats.cordPixels+=cordPixels;stats.normalMaps++;
+    }
+  }
+  // Subtle five-o'clock shadow projected into the lower face UVs, not over the eyes or neck.
+  // Use measured head bounds and the front-facing portion of the actual baked mesh.
+  for(const mesh of doc.meshes){
+    if(!/^body$/i.test(mesh.name||''))continue;
+    for(const prim of mesh.primitives){
+      const mat=doc.materials[prim.material], pbr=mat?.pbrMetallicRoughness,old=pbr?.baseColorTexture?.index;
+      if(old===undefined||prim.attributes.TEXCOORD_0===undefined||prim.attributes.NORMAL===undefined)continue;
+      const pos=accessor(prim.attributes.POSITION), uv=accessor(prim.attributes.TEXCOORD_0), norm=accessor(prim.attributes.NORMAL),idx=prim.indices===undefined?null:accessor(prim.indices);
+      let top=-Infinity;
+      for(let i=0;i<pos.count;i++)top=Math.max(top,pos.at(i,1));
+      let front=-Infinity,back=Infinity;
+      for(let i=0;i<pos.count;i++)if(pos.at(i,1)>top-.24&&Math.abs(pos.at(i,0))<.095){
+        front=Math.max(front,pos.at(i,2));back=Math.min(back,pos.at(i,2));
+      }
+      if(!(front-back>.06&&front-back<.4))continue;
+      const image=await loadImage(old), canvas=document.createElement('canvas');
+      canvas.width=Math.min(image.width,2048);canvas.height=Math.min(image.height,2048);
+      const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(image,0,0,w,h);image.close();
+      const p=ctx.getImageData(0,0,w,h),d=p.data,mask=new Float32Array(w*h),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+      const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+      const count=idx?idx.count:pos.count,vi=i=>idx?idx.at(i):i;
+      for(let i=0;i<count;i+=3){
+        const ids=[vi(i),vi(i+1),vi(i+2)], P=ids.map(k=>[pos.at(k,0),pos.at(k,1),pos.at(k,2)]);
+        if(Math.max(...P.map(v=>v[1]))<top-.245||Math.min(...P.map(v=>v[1]))>top-.12)continue;
+        if(Math.max(...P.map(v=>v[2]))<front-(front-back)*.60)continue;
+        const U=ids.map(k=>[uv.at(k,0)*w,uv.at(k,1)*h]);
+        const [a,b,c]=U,den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+        if(Math.abs(den)<1e-8)continue;
+        for(let y=Math.max(0,Math.floor(Math.min(...U.map(v=>v[1]))));y<=Math.min(h-1,Math.ceil(Math.max(...U.map(v=>v[1]))));y++){
+          for(let x=Math.max(0,Math.floor(Math.min(...U.map(v=>v[0]))));x<=Math.min(w-1,Math.ceil(Math.max(...U.map(v=>v[0]))));x++){
+            const A=((b[1]-c[1])*(x+.5-c[0])+(c[0]-b[0])*(y+.5-c[1]))/den,B=((c[1]-a[1])*(x+.5-c[0])+(a[0]-c[0])*(y+.5-c[1]))/den,C=1-A-B;
+            if(Math.min(A,B,C)<-.001)continue;
+            const X=A*P[0][0]+B*P[1][0]+C*P[2][0],Y=A*P[0][1]+B*P[1][1]+C*P[2][1],Z=A*P[0][2]+B*P[1][2]+C*P[2][2];
+            const dep=top-Y, ax=Math.abs(X),ny=A*norm.at(ids[0],1)+B*norm.at(ids[1],1)+C*norm.at(ids[2],1);
+            // Feather all edges; leave the central mouth area alone.
+            const jaw=smooth(.137,.165,dep)*(1-smooth(.210,.239,dep));
+            const sides=(1-smooth(.070,.093,ax))*smooth(front-(front-back)*.60,front-(front-back)*.30,Z);
+            const lipAvoid=1-(1-smooth(.014,.041,ax))*(1-smooth(.177,.199,dep));
+            const value=jaw*sides*lipAvoid*smooth(-.85,-.35,ny);
+            mask[y*w+x]=Math.max(mask[y*w+x],value);
+          }
+        }
+      }
+      let n=0;
+      for(let k=0;k<mask.length;k++){
+        if(mask[k]<.02)continue;
+        const x=k%w,y=Math.floor(k/w),q=k*4;
+        const rnd=((Math.imul(x+17,73856093)^Math.imul(y+71,19349663))>>>0)%1024/1023;
+        const shade=mask[k]*(.065+(rnd>.78?.12:.025));
+        d[q]=Math.round(d[q]*(1-shade));d[q+1]=Math.round(d[q+1]*(1-shade*.83));d[q+2]=Math.round(d[q+2]*(1-shade*.65));n++;
+      }
+      if(n>50){
+        ctx.putImageData(p,0,0);pbr.baseColorTexture={...pbr.baseColorTexture,index:await appendTexture(canvas,old,'Echo subtle beard shadow')};stats.skinDetailPixels+=n;
+      }
+    }
+  }
+  // Recover fine denim relief from the existing photographic atlas. No change to skin weights or seams.
+  for(const mesh of doc.meshes){
+    if(!/jeans/i.test(mesh.name||''))continue;
+    for(const prim of mesh.primitives){
+      const mat=doc.materials[prim.material],pbr=mat?.pbrMetallicRoughness,old=pbr?.baseColorTexture?.index;
+      if(old===undefined||mat.normalTexture)continue;
+      const image=await loadImage(old),canvas=document.createElement('canvas');
+      canvas.width=Math.min(image.width,1024);canvas.height=Math.min(image.height,1024);
+      const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(image,0,0,w,h);image.close();
+      const a=ctx.getImageData(0,0,w,h).data, out=ctx.createImageData(w,h),b=out.data;
+      const at=(x,y)=>{const i=(Math.max(0,Math.min(h-1,y))*w+Math.max(0,Math.min(w-1,x)))*4;return (.2126*a[i]+.7152*a[i+1]+.0722*a[i+2])/255;};
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const dx=(at(x-1,y)-at(x+1,y))*.72+Math.sin((x+y)*2.1)*.025,dy=(at(x,y+1)-at(x,y-1))*.72;
+        const n=Math.hypot(dx,dy,1),i=(y*w+x)*4;b[i]=128+127*dx/n;b[i+1]=128+127*dy/n;b[i+2]=128+127/n;b[i+3]=255;
+      }
+      ctx.putImageData(out,0,0);
+      mat.normalTexture={index:await appendTexture(canvas,old,'Echo denim weave relief'),scale:.48};
+      stats.denimNormals++;
     }
   }
   if(!stats.hoodies||!stats.normalMaps)throw Error('hoodie material not found');
