@@ -108,7 +108,7 @@ function ankleFor(rig, side, toes, pitch) {''')
                 if p.is_file():
                     dest=site/p.name
                     if not dest.exists(): shutil.copyfile(p,dest)
-            for name in ("base_body.glb","clothing_hoodie.glb","clothing_jeans.glb","clothing_shoes.glb","hair_short02.glb"):
+            for name in ("base_body.glb","clothing_hoodie.glb","clothing_jeans.glb","clothing_shoes.glb","hair_short04.glb"):
                 if not (site/name).is_file() or (site/name).stat().st_size<10000:
                     raise ValueError("missing build asset "+name)
             # Pinned open-source build dependencies, used only in this temporary directory.
