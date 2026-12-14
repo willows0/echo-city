@@ -55,3 +55,6 @@ Andatura procedurale con ginocchia, caviglie e gomiti articolati, fase guidata d
 
 ## V0.1.5 — asset 3D
 Prima di importare il progetto in Godot eseguire `python fetch_assets.py`. La build web lo fa automaticamente. Modelli GLB con rig e clip Idle/Walk/Run e facciate texturizzate vengono integrati se disponibili. La demo conserva le geometrie precedenti come fallback se la fonte non risponde. Crediti nel telefono e in ASSET_CREDITS.md. Clip fornite dall'autore, non motion capture verificato. Prestazioni e resa su Android da verificare.
+
+## V0.1.6
+Camera più vicina e smorzata, correzione orientamento osservata nella foto, NPC missione ai bordi e con collisioni, pedoni che si fermano davanti al giocatore, più edifici texturizzati, tre auto parcheggiate dettagliate, alberi GLB, cielo con nuvole e ombre di contatto. Risorse scaricate durante la build; nessuna guida o traffico dinamico in questa revisione. Da verificare visivamente e per prestazioni su Android.

@@ -1,4 +1,4 @@
-; Echo City - prototipo 0.1.5
+; Echo City - prototipo 0.1.6
 config_version=5
 [application]
 config/name="Echo City - I segreti della metropoli"
@@ -18,3 +18,5 @@ textures/vram_compression/import_etc2_astc=true
 textures/vram_compression/import_s3tc_bptc=true
 
 renderer/rendering_method.web="gl_compatibility"
+
+lights_and_shadows/directional_shadow/size=1024

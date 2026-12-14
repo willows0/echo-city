@@ -3,3 +3,5 @@ Tutti i modelli esterni selezionati sono di **vinish.dev** (https://vinish.dev/f
 - Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan: https://vinish.dev/free-3d-models/casual-people
 - Apartment Block 01, Apartment Block 02, Fire Hydrant: https://vinish.dev/free-3d-models/city-kit
 Gli edifici sono scalati e ruotati per la mappa, le clip hanno velocità adattata. I modelli non sono dichiarati fotorealistici o motion capture. Le risorse sono scaricate al momento della build, con verifica della struttura GLB; in caso di indisponibilità si usa il modello procedurale di riserva. Nessuna risorsa di armi o combattimento.
+
+V0.1.6: Executive Sedan and Hot Hatchback (https://vinish.dev/free-3d-models/realistic-cars), Young Staked Tree (https://vinish.dev/free-3d-models/trees). Vinish.dev, CC BY 4.0; scaled/rotated for the game.

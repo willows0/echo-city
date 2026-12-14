@@ -4,10 +4,10 @@ const Human = preload("res://scripts/human.gd")
 const Assets = preload("res://scripts/urban_assets.gd")
 const SAVE_PATH = "user://echo_city_v1.json"
 const QUESTS = [
-	{"title":"Il messaggio misterioso","place":"Piazza Aurora","pos":Vector3(0,0,-12),"speaker":"Nora","dialog":"Il messaggio era mio. Ho trovato una fotografia di una stazione che non compare più sulle mappe. Elia, il fotografo, sa qualcosa. Cercalo alla Galleria Nord."},
-	{"title":"La fotografia","place":"Galleria Nord","pos":Vector3(30,0,-29),"speaker":"Elia","dialog":"Questa fotografia risale al 1998. Sul retro c'è scritto AURORA. La biblioteca conserva i vecchi progetti della metropolitana. Chiedi a Sofia."},
-	{"title":"Una città dimenticata","place":"Biblioteca Civica","pos":Vector3(-30,0,-29),"speaker":"Sofia","dialog":"Aurora era un progetto per conservare i ricordi della città. Ho trovato il simbolo della sua chiave: un sole, una luna e tre stelle."},
-	{"title":"Il codice Aurora","place":"Ingresso della stazione","pos":Vector3(0,0,-58),"speaker":"Terminale Aurora","dialog":"Archivio civico Echo: seleziona il simbolo indicato nel documento della biblioteca."}
+	{"title":"Il messaggio misterioso","place":"Piazza Aurora","pos":Vector3(4.4,0,-12),"speaker":"Nora","dialog":"Il messaggio era mio. Ho trovato una fotografia di una stazione che non compare più sulle mappe. Elia, il fotografo, sa qualcosa. Cercalo alla Galleria Nord."},
+	{"title":"La fotografia","place":"Galleria Nord","pos":Vector3(34.4,0,-24),"speaker":"Elia","dialog":"Questa fotografia risale al 1998. Sul retro c'è scritto AURORA. La biblioteca conserva i vecchi progetti della metropolitana. Chiedi a Sofia."},
+	{"title":"Una città dimenticata","place":"Biblioteca Civica","pos":Vector3(-34.4,0,-24),"speaker":"Sofia","dialog":"Aurora era un progetto per conservare i ricordi della città. Ho trovato il simbolo della sua chiave: un sole, una luna e tre stelle."},
+	{"title":"Il codice Aurora","place":"Ingresso della stazione","pos":Vector3(4.4,0,-54),"speaker":"Terminale Aurora","dialog":"Archivio civico Echo: seleziona il simbolo indicato nel documento della biblioteca."}
 ]
 var player: Player
 var quest := 0
@@ -34,6 +34,9 @@ var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var day_time := 16.0
 var started := false
+var contact_shadows: Array[Dictionary] = []
+var shadow_material: ShaderMaterial
+var shadow_mesh: PlaneMesh
 var pedestrians: Array[Dictionary] = []
 var facade_material: ShaderMaterial
 var road_material: ShaderMaterial
@@ -49,6 +52,7 @@ func _ready() -> void:
 	player.position=Vector3(0,0.1,12)
 	load_game()
 	player.update_camera(false)
+	add_contact_shadow(player,0.80,0.60,0.36)
 	marker=sign3d("",Vector3.ZERO,42)
 	marker.modulate=Color("f4d396")
 	create_hud()
@@ -113,7 +117,7 @@ func sign3d(words:String,pos:Vector3,size:=38) -> Label3D:
 
 func create_world() -> void:
 	env=Environment.new()
-	env.background_mode=Environment.BG_COLOR
+	env.background_mode=Environment.BG_SKY
 	env.background_color=Color("9fb9cd")
 	var sky:=Sky.new()
 	sky_mat=ProceduralSkyMaterial.new()
@@ -121,20 +125,28 @@ func create_world() -> void:
 	sky_mat.sky_horizon_color=Color("d4d8d8")
 	sky_mat.ground_bottom_color=Color("575b60")
 	sky_mat.ground_horizon_color=Color("c4c6c6")
-	sky.sky_material=sky_mat
+	var cloud_sky:=ShaderMaterial.new()
+	cloud_sky.shader=preload("res://shaders/urban_sky.gdshader")
+	sky.sky_material=cloud_sky
 	env.sky=sky
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("bac8d4")
-	env.ambient_light_energy=0.85
+	env.ambient_light_color=Color("d4dfe8")
+	env.ambient_light_energy=0.62
 	var world:=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-42,-40,0)
 	sun.light_energy=1.1
-	sun.shadow_enabled=not OS.has_feature("web")
-	sun.directional_shadow_max_distance=65.0
+	sun.shadow_enabled=true
+	sun.shadow_bias=0.12
+	sun.shadow_normal_bias=1.1
+	sun.directional_shadow_max_distance=35.0
 	add_child(sun)
+	shadow_mesh=PlaneMesh.new()
+	shadow_mesh.size=Vector2.ONE
+	shadow_material=ShaderMaterial.new()
+	shadow_material.shader=preload("res://shaders/contact_shadow.gdshader")
 	var surface_shader:=preload("res://shaders/urban_surface.gdshader")
 	facade_material=ShaderMaterial.new()
 	facade_material.shader=surface_shader
@@ -203,16 +215,20 @@ func create_world() -> void:
 		var npc:=Node3D.new()
 		npc.position=p
 		add_child(npc)
+		npc.rotation.y=PI/2 if p.x>0 else -PI/2
+		add_contact_shadow(npc,0.75,0.55,0.32)
+		person_collision(npc)
 		var actor:=Assets.person(["nora","elia","nora"][i],npc)
 		if actor==null:
 			Human.build(npc,[Color("8a6957"),Color("516b80"),Color("746379")][i])
 		sign3d(QUESTS[i]["place"],p+Vector3(2.8,2.4,0),32)
-	block(Vector3(0,0.55,-58),Vector3(0.55,1.1,0.35),Color("575d60"))
-	block(Vector3(0,1.17,-58),Vector3(0.60,0.35,0.30),Color("3a4b51"))
+	block(Vector3(4.4,0.55,-54),Vector3(0.55,1.1,0.35),Color("575d60"))
+	block(Vector3(4.4,1.17,-54),Vector3(0.60,0.35,0.30),Color("3a4b51"))
 	for i in range(6):
 		var npc:=Node3D.new()
-		npc.position=Vector3([-60,-30,0,30,60][i%5]+3,0,-80+i*11)
+		npc.position=Vector3([-25.5,-4.5,4.5,25.5,34.5,-34.5][i],0,-67+i*14)
 		add_child(npc)
+		add_contact_shadow(npc,0.72,0.54,0.31)
 		var actor:=Assets.person(["hero","nora","elia"][i%3],npc)
 		var rig:Array[Node3D]=[]
 		if actor==null:
@@ -247,11 +263,13 @@ func building(p:Vector3) -> void:
 	var palette:=[Color("969a98"),Color("b8ad99"),Color("8d969b"),Color("b1a59c")]
 	var tint:Color=palette[rng.randi_range(0,3)]
 	# Replace the nearest buildings with textured mesh scenes, retaining the footprint.
-	if absf(p.x)<11.0 and p.z>-50.0 and p.z<25.0:
-		var variant:=0 if p.x<0.0 else 1
+	if absf(p.x)<23.0 and p.z>-65.0 and p.z<38.0:
+		var variant:=int(absf(p.x)+absf(p.z))%2
 		var real_model:=Assets.instance_model("block1" if variant==0 else "block2",self)
 		if real_model!=null:
-			var size:=Vector3(14.72,23.18,13.61) if variant==0 else Vector3(11.22,19.98,12.61)
+			var size:=model_extent(real_model)
+			if size.x<0.1 or size.y<0.1 or size.z<0.1:
+				size=Vector3(14.72,13.61,23.18) if variant==0 else Vector3(11.22,12.61,19.98)
 			real_model.position=p
 			real_model.scale=Vector3(w/size.x,h/size.y,w/size.z)
 			if p.x<0.0:
@@ -279,6 +297,13 @@ func building(p:Vector3) -> void:
 	block(p+Vector3(0,2.42,w/2+0.18),Vector3(1.85,0.14,0.55),Color("6b6d69"))
 
 func tree(p:Vector3) -> void:
+	var real_tree:=Assets.instance_model("street_tree",self)
+	if real_tree!=null:
+		real_tree.position=p
+		var tree_scale:=rng.randf_range(0.82,1.08)
+		real_tree.scale=Vector3.ONE*tree_scale
+		real_tree.rotation.y=rng.randf_range(0,TAU)
+		return
 	cylinder(p+Vector3(0,1.3,0),0.16,2.6,Color("766657"))
 	for i in range(4):
 		var crown:=MeshInstance3D.new()
@@ -470,6 +495,7 @@ func update_quest() -> void:
 func _process(dt:float) -> void:
 	if not modal:
 		update_pedestrians(dt)
+	update_contact_shadows()
 	if quest<QUESTS.size():
 		var delta:Vector3=QUESTS[quest]["pos"]-player.position
 		var distance:=Vector2(delta.x,delta.z).length()
@@ -490,9 +516,10 @@ func _process(dt:float) -> void:
 			if started:
 				save_game()
 	var daylight:=clampf(sin((day_time-6.0)*PI/12.0),0.0,1.0)
-	sun.light_energy=0.06+daylight*1.2
+	sun.light_energy=0.15+daylight*1.35
+	sun.light_color=Color("e5c4a4").lerp(Color("fff3dc"),daylight)
 	sun.rotation_degrees=Vector3(-maxf(8.0,daylight*65.0),day_time*15.0,0)
-	env.ambient_light_energy=0.45+daylight*0.45
+	env.ambient_light_energy=0.30+daylight*0.38
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
 	clock_label.text="%02d:%02d · Aurora" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
@@ -577,6 +604,17 @@ func street_details() -> void:
 		sign3d("AURORA · BUS",Vector3(x,2.8,-26.75),26)
 
 func parked_car(p:Vector3,color:Color) -> void:
+	# Only the closest three cars use high-detail assets to bound mobile GPU load.
+	if p.z>-25.0 and absf(p.x)<10.0:
+		var model:=Assets.instance_model("sedan" if p.x<0.0 else "hatch",self)
+		if model!=null:
+			model.position=p
+			model.rotation.y=PI if p.x<0 else 0.0
+			model.scale=Vector3.ONE*0.88
+			var bounds:=block(p+Vector3(0,0.72,0),Vector3(1.95,1.44,4.35),Color.WHITE,true)
+			bounds.hide()
+			add_contact_shadow(model,2.4,4.9,0.45)
+			return
 	block(p+Vector3(0,0.49,0),Vector3(1.70,0.55,3.85),color,true)
 	block(p+Vector3(0,0.90,0.12),Vector3(1.54,0.42,2.10),Color("344852"))
 	block(p+Vector3(0,1.14,0.12),Vector3(1.48,0.10,1.85),color)
@@ -601,16 +639,22 @@ func update_pedestrians(dt:float) -> void:
 	for ped in pedestrians:
 		var node:Node3D=ped["node"]
 		var origin:Vector3=ped["origin"]
-		var t:float=float(ped["phase"])+dt*0.115
+		var t:float=float(ped["phase"])+dt*0.20
+		var next_pos:=origin+Vector3(0,0,sin(t)*4.0)
+		if next_pos.distance_to(player.position)<1.55:
+			var stopped:AnimationPlayer=ped.get("actor")
+			if stopped!=null:
+				Assets.animate(stopped,0.0)
+			continue
 		ped["phase"]=t
-		var offset:=sin(t)*5.0
+		var offset:=sin(t)*4.0
 		node.position=origin+Vector3(0,0,offset)
 		var forward:=cos(t)
 		node.rotation.y=lerp_angle(node.rotation.y,PI if forward>0.0 else 0.0,minf(dt*4.0,1.0))
 		var rig:Array[Node3D]=ped["rig"]
 		var actor:AnimationPlayer=ped.get("actor")
 		if actor!=null:
-			Assets.animate(actor,absf(forward)*0.575)
+			Assets.animate(actor,absf(forward)*0.80)
 		else:
 			Human.gait(rig,t*5.0,minf(absf(forward)*0.85,1.0),0.0)
 
@@ -654,4 +698,52 @@ func street_upgrade() -> void:
 			block(Vector3(x,0.78,z),Vector3(0.51,0.08,0.51),Color("323b35"))
 
 func show_credits() -> void:
-	show_panel("Crediti grafici","Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
+	show_panel("Crediti grafici","Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant, Executive Sedan, Hot Hatchback, Young Staked Tree. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
+
+func person_collision(npc:Node3D) -> void:
+	var body:=StaticBody3D.new()
+	npc.add_child(body)
+	var shape:=CollisionShape3D.new()
+	var capsule:=CapsuleShape3D.new()
+	capsule.height=1.72
+	capsule.radius=0.34
+	shape.shape=capsule
+	shape.position.y=0.86
+	body.add_child(shape)
+
+func add_contact_shadow(actor:Node3D,width:float,length:float,opacity:float) -> void:
+	var decal:=MeshInstance3D.new()
+	decal.mesh=shadow_mesh
+	var mat:=shadow_material.duplicate() as ShaderMaterial
+	mat.set_shader_parameter("opacity",opacity)
+	decal.material_override=mat
+	decal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(decal)
+	decal.scale=Vector3(width,1,length)
+	contact_shadows.append({"actor":actor,"mesh":decal})
+
+func update_contact_shadows() -> void:
+	for entry in contact_shadows:
+		var actor:Node3D=entry["actor"]
+		var decal:MeshInstance3D=entry["mesh"]
+		var pos:=actor.global_position
+		decal.position=Vector3(pos.x,0.025,pos.z)
+		decal.rotation.y=actor.global_rotation.y
+
+func get_bounds(root:Node3D,node:Node,boxes:Array[AABB]) -> void:
+	if node is MeshInstance3D:
+		var mesh_node:=node as MeshInstance3D
+		if mesh_node.mesh!=null:
+			boxes.append((root.global_transform.affine_inverse()*mesh_node.global_transform)*mesh_node.get_aabb())
+	for child in node.get_children():
+		get_bounds(root,child,boxes)
+
+func model_extent(root:Node3D) -> Vector3:
+	var boxes:Array[AABB]=[]
+	get_bounds(root,root,boxes)
+	if boxes.is_empty():
+		return Vector3.ZERO
+	var bounds:=boxes[0]
+	for i in range(1,boxes.size()):
+		bounds=bounds.merge(boxes[i])
+	return bounds.size

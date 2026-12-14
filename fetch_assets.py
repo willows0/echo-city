@@ -7,6 +7,9 @@ ROOT=Path(__file__).resolve().parent
 DEST=ROOT/"assets"/"urban"
 DEST.mkdir(parents=True,exist_ok=True)
 ASSETS={
+ "sedan": "https://models.vinish.dev/realistic-cars/executive-sedan.glb",
+ "hatch": "https://models.vinish.dev/realistic-cars/hot-hatchback.glb",
+ "street_tree": "https://models.vinish.dev/trees/young-staked-tree.glb",
  "hero": "https://vinish-models.pages.dev/casual-people/man-in-hoodie.glb",
  "nora": "https://vinish-models.pages.dev/casual-people/woman-in-denim-jacket.glb",
  "elia": "https://vinish-models.pages.dev/casual-people/older-man-in-cardigan.glb",

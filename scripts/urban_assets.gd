@@ -42,8 +42,8 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 	if clip(ap,"idle")==&"" or clip(ap,"walk")==&"" or clip(ap,"run")==&"":
 		model.queue_free()
 		return null
-	# Models face +Z; game avatar faces -Z.
-	model.rotation.y=PI
+	# Correct orientation observed in Android screenshot: no extra half turn.
+	model.rotation.y=0.0
 	for name in ap.get_animation_list():
 		var anim:=ap.get_animation(name)
 		if anim!=null:
@@ -59,5 +59,5 @@ static func animate(ap:AnimationPlayer,speed:float) -> void:
 	if name==&"":
 		return
 	if ap.current_animation!=name:
-		ap.play(name,0.22)
-	ap.speed_scale=1.0 if wanted=="idle" else clampf(speed/(3.5 if wanted=="run" else 1.3),0.50,1.55)
+		ap.play(name,0.28)
+	ap.speed_scale=1.0 if wanted=="idle" else clampf(speed/(3.5 if wanted=="run" else 1.3),0.35,1.50)

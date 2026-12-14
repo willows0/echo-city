@@ -6,6 +6,8 @@ var move_input := Vector2.ZERO
 var look_yaw := 0.0
 var look_pitch := -0.22
 var camera: Camera3D
+var camera_target:=Vector3.ZERO
+var camera_ready:=false
 var avatar: Node3D
 var joints: Array[Node3D] = []
 var active := false
@@ -29,7 +31,7 @@ func _ready() -> void:
 		joints=Human.build(avatar,Color("526b72"))
 	floor_snap_length=0.28
 	camera = Camera3D.new()
-	camera.fov=72
+	camera.fov=66
 	camera.near=0.12
 	camera.far=240.0
 	camera.cull_mask=1048575
@@ -81,11 +83,18 @@ func _physics_process(dt: float) -> void:
 func update_camera(use_collision:=true) -> void:
 	var target:=global_position+Vector3(0,1.35,0)
 	var orbit:=Basis.from_euler(Vector3(look_pitch,look_yaw,0))
-	var desired:=target+orbit*Vector3(0,0.50,5.2)
+	var desired:=target+orbit*Vector3(0.45,0.42,3.8)
 	if use_collision:
 		var ray:=PhysicsRayQueryParameters3D.create(target,desired,1,[get_rid()])
 		var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
 		if not hit.is_empty():
 			desired=hit["position"]+(target-desired).normalized()*0.22
-	camera.global_position=desired
-	camera.look_at(target+Vector3(0,0.25,0),Vector3.UP)
+	if not camera_ready or not use_collision:
+		camera_target=desired
+		camera_ready=true
+	else:
+		camera_target=camera_target.lerp(desired,1.0-exp(-14.0*get_physics_process_delta_time()))
+		if camera_target.distance_to(target)>desired.distance_to(target)+0.25:
+			camera_target=desired
+	camera.global_position=camera_target
+	camera.look_at(target+Vector3(0,0.20,0)+orbit*Vector3(0.30,0,0),Vector3.UP)
