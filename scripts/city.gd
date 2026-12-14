@@ -32,7 +32,7 @@ var mats := {}
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
-var day_time := 16.0
+var day_time := 13.0
 var started := false
 var run_toggle:Button
 var traffic:Array[Dictionary]=[]
@@ -498,7 +498,7 @@ func show_phone() -> void:
 		body+="\n\nProssima tappa: "+QUESTS[quest]["place"]
 	if quest>=3:
 		body+="\n\nIndizio: un sole, una luna e tre stelle."
-	show_panel("Telefono",body,[["Crediti grafici",show_credits],["Chiudi",close_panel]])
+	show_panel("Telefono",body,[["Torna in Piazza Aurora",return_to_district],["Crediti grafici",show_credits],["Chiudi",close_panel]])
 
 func interact() -> void:
 	if modal or quest>=QUESTS.size():
@@ -555,7 +555,7 @@ func _process(dt:float) -> void:
 		distance_label.text="Capitolo 1 completato"
 		interact_button.hide()
 	if not modal:
-		day_time=10.0 if day_time>=16.5 else day_time+dt*0.006
+		day_time=11.0 if day_time>=14.5 else day_time+dt*0.006
 		elapsed+=dt
 		if elapsed>15.0:
 			elapsed=0.0
@@ -567,7 +567,7 @@ func _process(dt:float) -> void:
 	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
 	env.ambient_light_energy=0.40+daylight*0.48
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
-	clock_label.text="%02d:%02d · Aurora · 0.2.2" % [int(day_time),int(fmod(day_time,1.0)*60)]
+	clock_label.text="%02d:%02d · Aurora · 0.2.3" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:
 	if modal:
@@ -623,7 +623,10 @@ func load_game() -> void:
 	if pos is Array and pos.size()==3:
 		player.position=Vector3(clampf(float(pos[0]),-75,75),clampf(float(pos[1]),0.1,4),clampf(float(pos[2]),-92,62))
 	player.look_yaw=float(data.get("yaw",0))
-	day_time=clampf(float(data.get("time",16)),10.0,16.0)
+	if not player.in_district(player.position):
+		player.position=Vector3(0,0.12,12)
+		player.look_yaw=0.0
+	day_time=clampf(float(data.get("time",13)),11.0,14.0)
 	started=bool(data.get("started",false))
 
 func _notification(what:int) -> void:
@@ -804,14 +807,16 @@ func photo_material(key:String,scale_per_meter:float,tint:Color) -> StandardMate
 	m.uv1_triplanar=true
 	m.uv1_world_triplanar=true
 	m.uv1_scale=Vector3.ONE*scale_per_meter
-	m.roughness=0.92
+	m.roughness=1.0
+	m.metallic=0.0
+	m.metallic_specular=0.08
 	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	if ResourceLoader.exists(base+"_roughness.jpg"):
+	if key!="asphalt" and ResourceLoader.exists(base+"_roughness.jpg"):
 		m.roughness_texture=load(base+"_roughness.jpg") as Texture2D
 	if ResourceLoader.exists(base+"_normalgl.jpg"):
 		m.normal_enabled=true
 		m.normal_texture=load(base+"_normalgl.jpg") as Texture2D
-		m.normal_scale=0.22
+		m.normal_scale=0.12 if key=="asphalt" else 0.22
 	return m
 
 func skyline_tower(p:Vector3,w:float,floors:int,variant:int) -> void:
@@ -924,3 +929,12 @@ func update_traffic(dt:float) -> void:
 				speed=0.0
 		car.position.z=next
 		item["speed"]=speed
+
+func return_to_district() -> void:
+	player.position=Vector3(0,0.12,12)
+	player.velocity=Vector3.ZERO
+	player.look_yaw=0.0
+	player.orient_to_view()
+	player.update_camera(false)
+	close_panel()
+	save_game()
