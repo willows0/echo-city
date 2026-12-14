@@ -77,10 +77,16 @@ func _physics_process(dt: float) -> void:
 		input=input.normalized()*clampf((input.length()-0.12)/0.88,0.0,1.0)
 	var direction := Vector3(input.x,0,input.y).rotated(Vector3.UP,look_yaw)
 	var sprint := running or Input.is_physical_key_pressed(KEY_SHIFT)
-	var speed := 3.65 if sprint else 1.30
-	var acceleration:=(5.0 if sprint else 3.4) if direction.length()>0.05 else 5.5
-	velocity.x = move_toward(velocity.x,direction.x*speed,acceleration*dt)
-	velocity.z = move_toward(velocity.z,direction.z*speed,acceleration*dt)
+	var speed := 3.05 if sprint else 1.30
+	var horizontal:=Vector2(velocity.x,velocity.z)
+	var desired_velocity:=Vector2(direction.x,direction.z)*speed
+	if horizontal.length()>0.3 and desired_velocity.length()>0.3:
+		var turn_amount:=absf(horizontal.normalized().angle_to(desired_velocity.normalized()))
+		desired_velocity*=lerpf(1.0,0.42,smoothstep(0.55,2.4,turn_amount))
+	var acceleration:=(3.8 if sprint else 3.2) if direction.length()>0.05 else 4.8
+	horizontal=horizontal.move_toward(desired_velocity,acceleration*dt)
+	velocity.x=horizontal.x
+	velocity.z=horizontal.y
 	var before:=global_position
 	move_and_slide()
 	# Keep the player within the authored district, not the distant scenery.
@@ -89,11 +95,11 @@ func _physics_process(dt: float) -> void:
 	var travelled:=Vector2(global_position.x-before.x,global_position.z-before.z).length()
 	var actual_speed:=travelled/maxf(dt,0.0001)
 	if actual_speed>0.08 and direction.length()>0.05:
-		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(-velocity.x,-velocity.z),1.0-exp(-6.0*dt))
+		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(-velocity.x,-velocity.z),1.0-exp(-8.0*dt))
 	if follow_camera and last_manual_look<=0.0 and actual_speed>0.15 and input.y<-0.35 and absf(input.x)<0.30:
 		look_yaw=lerp_angle(look_yaw,avatar.rotation.y,1.0-exp(-2.2*dt))
 	gait_blend=lerpf(gait_blend,clampf(actual_speed/0.85,0.0,1.0),1.0-exp(-10.0*dt))
-	run_blend=lerpf(run_blend,clampf((actual_speed-1.42)/2.23,0.0,1.0),1.0-exp(-5.0*dt))
+	run_blend=lerpf(run_blend,clampf((actual_speed-1.42)/1.63,0.0,1.0),1.0-exp(-5.0*dt))
 	var cycle_distance:=lerpf(1.13,2.24,run_blend)
 	phase=fposmod(phase+travelled/cycle_distance*TAU,TAU)
 	if locomotion!=null:
