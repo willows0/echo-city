@@ -102,6 +102,37 @@ function ankleFor(rig, side, toes, pitch) {''')
     });''')
             replace_once('bend: (16 + 2 * breath) * DEG, shrug: 1 * DEG * breath,',
                          'bend: (11 + 2 * breath) * DEG, shrug: 1 * DEG * breath,')
+            # Relax hands using measured finger axes, then mirror with the source solver.
+            replace_once('    leftHand: rx(wrist),', '    leftHand: rx(wrist),\n    ...echoRelaxedFingers(rig, bend),')
+            replace_once('function leftArm(rig,', '''function echoRelaxedFingers(rig, bend) {
+  const result = {}, H = rig.heads;
+  const across = vSub(H.leftIndexProximal, H.leftLittleProximal);
+  const along = vSub(H.leftMiddleProximal, H.leftHand);
+  let inward = vNorm(vCross(across, along));
+  if (inward[0] > 0) inward = vScale(inward, -1);
+  const running = clamp((bend / DEG - 25) / 55, 0, 1);
+  for (const finger of ['Index','Middle','Ring','Little']) {
+    const scale = finger === 'Little' ? 1.12 : finger === 'Index' ? 0.88 : 1;
+    for (const [part, angle] of [['Proximal', 10 + 22*running], ['Intermediate', 15 + 30*running], ['Distal', 8 + 14*running]]) {
+      const key = 'left'+finger+part;
+      const dir = rig.dir[key] || rig.dir['left'+finger+'Intermediate'];
+      if (!dir) continue;
+      const axis = vCross(dir, inward);
+      if (vLen(axis) > 1e-6) result[key] = qAxisAngle(vNorm(axis), angle*scale*DEG);
+    }
+  }
+  return result;
+}
+function leftArm(rig,''')
+            replace_once('counterYaw: 1.6, armLag: 0.03, armOut: 10 * DEG, shoulder: 4 * DEG,',
+                         'counterYaw: 1.20, armLag: 0.055, armOut: 8 * DEG, shoulder: 3 * DEG,')
+            replace_once('k1u: 0.3, k1z: -0.08, k1y: 0.42, k2u: 0.6, k2z: 0.55, k2y: 0.34,',
+                         'k1u: 0.31, k1z: -0.08, k1y: 0.32, k2u: 0.61, k2z: 0.55, k2y: 0.26,')
+            replace_once('yaw: 8 * DEG, roll: 4 * DEG, lean: 9 * DEG,',
+                         'yaw: 6 * DEG, roll: 2.5 * DEG, lean: 10 * DEG,')
+            replace_once('armSwing: 32 * DEG, armBack: 10 * DEG, armAcross: 6 * DEG, elbow: 82 * DEG, elbowSwing: 18 * DEG',
+                         'armSwing: 25 * DEG, armBack: 5 * DEG, armAcross: 3 * DEG, elbow: 76 * DEG, elbowSwing: 12 * DEG')
+            print("MAKEHUMAN_RELAXED_RUN_PATCH_OK",flush=True)
             clips.write_text(source)
             print("MAKEHUMAN_STANCE_SOURCE_PATCH_OK",flush=True)
             for p in (src/"output").iterdir():
