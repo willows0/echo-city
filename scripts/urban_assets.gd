@@ -2,6 +2,7 @@ extends RefCounted
 
 static var cache: Dictionary = {}
 const Stance = preload("res://scripts/stance_modifier.gd")
+const HeroMotion = preload("res://scripts/hero_motion_data.gd")
 
 static func instance_model(key:String, parent:Node3D) -> Node3D:
 	var path:="res://assets/urban/"+key+".glb"
@@ -49,6 +50,9 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 	print("ECHO_PERSON_ASSET ",key)
 	if key=="hero_scan" or key=="hero_makehuman":
 		fit_person(model,1.77)
+	if key=="hero_makehuman":
+		ap.set_meta("echo_model_scale",model.scale.x)
+		refine_materials(model)
 	if key=="hero_real":
 		fit_person(model,1.77)
 		var sk:=find_skeleton(model)
@@ -65,13 +69,13 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 	ap.play(clip(ap,"idle"))
 	return ap
 
-static func animate(ap:AnimationPlayer,speed:float,force_run:=false) -> void:
+static func animate(ap:AnimationPlayer,speed:float,force_run:=false,dt:=0.016667) -> void:
 	if ap==null:
 		return
 	var previous:=String(ap.get_meta("echo_motion","idle"))
 	var wanted:="idle"
 	if speed>0.14 or (previous!="idle" and speed>0.07):
-		wanted="run" if (force_run and speed>0.85) or speed>2.35 or (previous=="run" and speed>2.05) else "walk"
+		wanted="run" if (force_run and speed>1.85) or speed>2.35 or (previous=="run" and speed>1.65) else "walk"
 	ap.set_meta("echo_motion",wanted)
 	if ap.has_meta("echo_stance"):
 		var stance=ap.get_meta("echo_stance")
@@ -81,13 +85,17 @@ static func animate(ap:AnimationPlayer,speed:float,force_run:=false) -> void:
 	if name==&"":
 		return
 	if ap.current_animation!=name:
-		ap.play(name,0.20 if wanted=="run" else 0.30)
+		ap.play(name,0.24 if wanted=="run" else 0.28)
 	var target_rate:=1.0
 	if wanted!="idle":
 		var anim:=ap.get_animation(name)
 		var cycle_distance:=2.15 if wanted=="run" else 1.16
 		target_rate=clampf(speed*anim.length/cycle_distance,0.55 if wanted=="run" else 0.10,1.65)
-	ap.speed_scale=lerpf(ap.speed_scale,target_rate,0.25)
+		if String(ap.get_meta("echo_asset",""))=="hero_makehuman":
+			var nominal:float=HeroMotion.RUN_SPEED if wanted=="run" else HeroMotion.WALK_SPEED
+			nominal*=float(ap.get_meta("echo_model_scale",1.0))
+			target_rate=clampf(speed/maxf(nominal,0.1),0.08,2.0)
+	ap.speed_scale=lerpf(ap.speed_scale,target_rate,1.0-exp(-10.0*dt))
 
 static func collect_mesh_bounds(root:Node3D,node:Node,boxes:Array[AABB]) -> void:
 	if node is MeshInstance3D:
@@ -119,3 +127,26 @@ static func find_skeleton(node:Node) -> Skeleton3D:
 		if result!=null:
 			return result
 	return null
+
+static func refine_materials(node:Node) -> void:
+	if node is MeshInstance3D:
+		var inst:=node as MeshInstance3D
+		if inst.mesh!=null:
+			for i in range(inst.mesh.get_surface_count()):
+				var source:=inst.get_active_material(i) as StandardMaterial3D
+				if source==null:
+					continue
+				var m:=source.duplicate() as StandardMaterial3D
+				var label:=(String(source.resource_name)+" "+String(inst.name)).to_lower()
+				m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				if "hoodie" in label or "jeans" in label:
+					m.metallic=0.0
+					m.roughness=0.9
+					m.metallic_specular=0.18
+				elif "skin" in label or "body" in label:
+					m.metallic=0.0
+					m.roughness=0.72
+					m.metallic_specular=0.24
+				inst.set_surface_override_material(i,m)
+	for child in node.get_children():
+		refine_materials(child)
