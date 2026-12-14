@@ -21,6 +21,8 @@ const fs = require('node:fs/promises');
       await window.__set('clothColor',{id:'hoodie',primary:'#3e4248',secondary:'#34363a'});
       await window.__set('clothColor',{id:'jeans',primary:'#334a67'});
       await window.__set('clothColor',{id:'shoes',primary:'#d0d2d2',secondary:'#55585e'});
+      window.__set('skin','#b98d77');
+      window.__set('hairColor','#30251f');
       window.__set('weight',-0.10);
       window.__set('muscle',0.10);
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
