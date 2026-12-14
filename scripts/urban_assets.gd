@@ -85,7 +85,12 @@ static func animate(ap:AnimationPlayer,speed:float,force_run:=false,dt:=0.016667
 	if name==&"":
 		return
 	if ap.current_animation!=name:
-		ap.play(name,0.24 if wanted=="run" else 0.28)
+		var old_position:=ap.current_animation_position if ap.is_playing() else 0.0
+		var old_length:=ap.current_animation_length if ap.is_playing() else 0.0
+		var preserve_phase:=previous!="idle" and wanted!="idle" and old_length>0.0
+		ap.play(name,0.34 if wanted=="run" else 0.32)
+		if preserve_phase:
+			ap.seek(fposmod(old_position/old_length,1.0)*ap.get_animation(name).length,false)
 	var target_rate:=1.0
 	if wanted!="idle":
 		var anim:=ap.get_animation(name)
