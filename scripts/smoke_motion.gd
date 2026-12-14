@@ -14,7 +14,7 @@ func verify_motion() -> void:
 		quit(1)
 		return
 	var selected:=String(player.locomotion.get_meta("echo_asset","unknown"))
-	if ResourceLoader.exists("res://assets/urban/hero_makehuman.glb") and selected!="hero_makehuman":
+	if selected!="hero_makehuman":
 		print("ECHO_MOTION_FAIL MakeHuman candidate failed to load")
 		quit(1)
 		return
@@ -34,6 +34,14 @@ func verify_motion() -> void:
 	var run_speed:float=Vector2(player.velocity.x,player.velocity.z).length()
 	player.move_input=Vector2.ZERO
 	player.running=false
+	for i in range(50):
+		await physics_frame
+	var idle:=String(player.locomotion.current_animation).to_lower()
+	if not "idle" in idle:
+		print("ECHO_MOTION_FAIL did not return to idle: ",idle)
+		quit(1)
+		return
+	print("ECHO_IDLE_OK ",idle)
 	print("ECHO_MOTION_RESULT walk=",walk," speed=",walk_speed," run=",run," speed=",run_speed)
 	if not "walk" in walk or not "run" in run or run_speed<walk_speed+0.8:
 		print("ECHO_MOTION_FAIL locomotion transition")
