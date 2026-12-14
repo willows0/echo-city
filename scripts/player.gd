@@ -28,7 +28,9 @@ func _ready() -> void:
 	add_child(collider)
 	avatar = Node3D.new()
 	add_child(avatar)
-	locomotion=Assets.person("hero",avatar)
+	locomotion=Assets.person("hero_scan",avatar)
+	if locomotion==null:
+		locomotion=Assets.person("hero",avatar)
 	if locomotion==null:
 		joints=Human.build(avatar,Color("526b72"))
 	floor_snap_length=0.28
@@ -72,6 +74,9 @@ func _physics_process(dt: float) -> void:
 	velocity.z = move_toward(velocity.z,direction.z*speed,acceleration*dt)
 	var before:=global_position
 	move_and_slide()
+	# Keep the player within the authored district, not the distant scenery.
+	global_position.x=clampf(global_position.x,-58.0,58.0)
+	global_position.z=clampf(global_position.z,-73.0,48.0)
 	var travelled:=Vector2(global_position.x-before.x,global_position.z-before.z).length()
 	var actual_speed:=travelled/maxf(dt,0.0001)
 	if actual_speed>0.08 and direction.length()>0.05:
@@ -118,3 +123,6 @@ func recenter_camera() -> void:
 
 func orient_to_view() -> void:
 	avatar.rotation.y=look_yaw
+
+func in_district(p:Vector3) -> bool:
+	return absf(p.x)<=58.0 and p.z>=-73.0 and p.z<=48.0 and p.y>=-0.1 and p.y<4.0
