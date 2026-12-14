@@ -88,3 +88,6 @@ Keep the same rig and original authored foot-plant animation. Export textures up
 
 ## V0.2.6 — stance refinement
 Patch pinned CharacterCreator analytic IK before baking: target idle toe span 18–23 cm, inward walk/run stance target, limited toe-yaw correction preserving pitch and toe-off, relaxed elbows. Validate actual idle foot span and yaw in Godot (0.12–0.29 m, <=15 degrees), require walk/run/idle transitions. Slightly darker skin tint and lower daylight exposure; shorten fullscreen label. Free CC0 asset generation, no paid API. Motion and photorealism still require device review. Previous live deployment remains if tests fail.
+
+## V0.2.7 — character detail
+Preserve verified MakeHuman stance and rig. Build-only GLB UV projection adds hoodie drawstring and pocket details plus a subtle knitted normal map; export original facial blink morphs and use a lightweight runtime blink. Validate actual texture detail, rig, blink targets, idle foot span and locomotion before deployment. No paid services. Approved photorealistic concept is a visual target, not a delivered photorealistic 3D scan.
