@@ -1,0 +1,45 @@
+# ECHO CITY — I segreti della metropoli
+
+**Versione 0.1.0 · prototipo 3D narrativo per Android, offline**
+
+Un messaggio sconosciuto conduce il protagonista alla scoperta di un archivio urbano dimenticato. Il gioco è privo di armi, combattimenti e violenza. La progressione avviene attraverso esplorazione, dialoghi e un enigma.
+
+## Avvio in Godot
+
+1. Installa Godot 4.3 o una versione 4.x compatibile (edizione standard, non .NET).
+2. Estrai l'intera cartella, quindi importa `project.godot` dal Project Manager.
+3. Premi F6 con la scena `scenes/main.tscn` aperta, oppure F5 per avviare il progetto.
+
+### Comandi
+
+- Android, orizzontale: trascina nella zona inferiore sinistra per camminare, trascina a destra per ruotare la visuale. Tocca Corri, Telefono e Interagisci. Il simbolo dorato indica la missione; la barra indica distanza e direzione.
+- Desktop: WASD o frecce; Shift per correre; tasto destro del mouse e trascinamento per la visuale; E per interagire; M per il telefono.
+- L'avanzamento viene salvato in `user://echo_city_v1.json` dopo ciascuna missione e periodicamente, nonché alla sospensione/chiusura. Per azzerare la demo, cancella i dati dell'app o quel file.
+
+## Esportazione Android
+
+In Godot installa i template di esportazione della stessa versione del motore. Configura Android SDK e OpenJDK compatibili in Editor Settings > Export > Android, seguendo la documentazione della versione utilizzata. Aggiungi un preset Android in Project > Export; imposta un package ID univoco (ad esempio `it.echocity.game`, provvisorio), usa orientamento orizzontale e genera un APK debug per il primo test. Per Google Play usa AAB release, firma di produzione e verifica i requisiti Play correnti. Non inserire chiavi o password nel repository.
+
+Documentazione: https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html
+
+## Contenuto della demo
+
+- Un quartiere urbano 3D generato dal codice, geometrie stilizzate e collisioni.
+- Personaggio in terza persona, movimento, corsa e camera orbitale.
+- Quattro missioni sequenziali: Il messaggio misterioso, La fotografia, Una città dimenticata, Il codice Aurora.
+- Tre interlocutori e un terminale con enigma, telefono virtuale, indicatore della missione, salvataggio locale e ciclo luminoso giorno/notte.
+- Esplorazione libera dopo il capitolo 1. Nessun server o servizio esterno.
+
+## Limiti attuali e prossimi passi
+
+La grafica è provvisoria, i personaggi sono statici e gli edifici non hanno interni. Non sono ancora implementati traffico, veicoli guidabili, trasporti, audio, animazioni scheletriche, arredamento, meteo o l'intera storia. Non è stato eseguito il motore Godot in questo ambiente: la compilazione, i controlli multitouch e le prestazioni su Android devono essere verificati. Non è incluso un APK.
+
+Prossimo obiettivo: test su Android, sostituzione delle geometrie provvisorie con asset originali/appropriatamente licenziati, NPC animati, stazione esplorabile e secondo capitolo.
+
+## Struttura
+
+- `project.godot`: configurazione del motore.
+- `scenes/main.tscn`: scena principale.
+- `scripts/city.gd`: ambiente, missioni, HUD e salvataggio.
+- `scripts/player.gd`: personaggio, camera e controlli.
+- `icon.svg`: icona provvisoria originale.
