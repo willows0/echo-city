@@ -61,3 +61,6 @@ Camera più vicina e smorzata, correzione orientamento osservata nella foto, NPC
 
 ## V0.1.7 — PBR urban materials
 Added optional ambientCG CC0 surface maps (1K JPG) for asphalt, paving and stone. The build downloads them with `python fetch_surfaces.py`; procedural fallback remains if unavailable. Added batched distant facades, roof structures, garden plaza and road hardware, adjusted lighting and camera. Browser remains Compatibility renderer; native Android and high-detail characters require separate testing and production assets.
+
+## V0.1.8 — character pipeline and rendering refinement
+Optional realistic civilian hero generation via pinned Ara3D CLI (`python generate_hero.py`, requires Node 20+ and network). GLB validation checks the mesh, rig, locomotion clips and absence of weapon meshes. Fallback preserves the earlier hero. Added camera recenter button, initial rear view, smoother follow behavior, filtered surface textures and reduced normal strength. No changes to mission progress or saved game schema. Visual quality and generated avatar orientation still need device validation.

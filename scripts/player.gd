@@ -4,10 +4,12 @@ const Assets = preload("res://scripts/urban_assets.gd")
 var locomotion: AnimationPlayer
 var move_input := Vector2.ZERO
 var look_yaw := 0.0
-var look_pitch := -0.22
+var look_pitch := -0.16
 var camera: Camera3D
 var camera_target:=Vector3.ZERO
 var camera_ready:=false
+var last_manual_look:=0.0
+var follow_camera:=true
 var avatar: Node3D
 var joints: Array[Node3D] = []
 var active := false
@@ -26,12 +28,14 @@ func _ready() -> void:
 	add_child(collider)
 	avatar = Node3D.new()
 	add_child(avatar)
-	locomotion=Assets.person("hero",avatar)
+	locomotion=Assets.person("hero_real",avatar)
+	if locomotion==null:
+		locomotion=Assets.person("hero",avatar)
 	if locomotion==null:
 		joints=Human.build(avatar,Color("526b72"))
 	floor_snap_length=0.28
 	camera = Camera3D.new()
-	camera.fov=68
+	camera.fov=62
 	camera.keep_aspect=Camera3D.KEEP_HEIGHT
 	camera.near=0.12
 	camera.far=260.0
@@ -42,10 +46,12 @@ func _ready() -> void:
 	update_camera(false)
 
 func turn(delta: Vector2) -> void:
+	last_manual_look=1.6
 	look_yaw -= delta.x*0.004
 	look_pitch = clampf(look_pitch-delta.y*0.003,-0.70,0.10)
 
 func _physics_process(dt: float) -> void:
+	last_manual_look=maxf(0.0,last_manual_look-dt)
 	if not is_on_floor():
 		velocity.y -= 16.0*dt
 	else:
@@ -68,6 +74,8 @@ func _physics_process(dt: float) -> void:
 	var actual_speed:=travelled/maxf(dt,0.0001)
 	if actual_speed>0.08 and direction.length()>0.05:
 		avatar.rotation.y=lerp_angle(avatar.rotation.y,atan2(-velocity.x,-velocity.z),1.0-exp(-8.0*dt))
+	if follow_camera and last_manual_look<=0.0 and actual_speed>0.15 and input.y<-0.35 and absf(input.x)<0.30:
+		look_yaw=lerp_angle(look_yaw,avatar.rotation.y,1.0-exp(-2.2*dt))
 	gait_blend=lerpf(gait_blend,clampf(actual_speed/0.85,0.0,1.0),1.0-exp(-10.0*dt))
 	run_blend=lerpf(run_blend,clampf((actual_speed-1.42)/2.23,0.0,1.0),1.0-exp(-5.0*dt))
 	var cycle_distance:=lerpf(1.13,2.24,run_blend)
@@ -84,7 +92,7 @@ func _physics_process(dt: float) -> void:
 func update_camera(use_collision:=true) -> void:
 	var target:=global_position+Vector3(0,1.35,0)
 	var orbit:=Basis.from_euler(Vector3(look_pitch,look_yaw,0))
-	var desired:=target+orbit*Vector3(0.45,0.42,3.8)
+	var desired:=target+orbit*Vector3(0.72,0.50,4.0)
 	if use_collision:
 		var ray:=PhysicsRayQueryParameters3D.create(target,desired,1,[get_rid()])
 		var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
@@ -99,3 +107,12 @@ func update_camera(use_collision:=true) -> void:
 			camera_target=desired
 	camera.global_position=camera_target
 	camera.look_at(target+Vector3(0,0.20,0)+orbit*Vector3(0.30,0,0),Vector3.UP)
+
+func recenter_camera() -> void:
+	look_yaw=avatar.rotation.y
+	look_pitch=-0.16
+	last_manual_look=0.0
+	camera_ready=false
+
+func orient_to_view() -> void:
+	avatar.rotation.y=look_yaw

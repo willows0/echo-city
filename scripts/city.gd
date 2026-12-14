@@ -56,6 +56,7 @@ func _ready() -> void:
 	add_child(player)
 	player.position=Vector3(0,0.1,12)
 	load_game()
+	player.orient_to_view()
 	player.update_camera(false)
 	add_contact_shadow(player,0.80,0.60,0.36)
 	marker=sign3d("",Vector3.ZERO,42)
@@ -138,9 +139,9 @@ func create_world() -> void:
 	env.ambient_light_color=Color("d4dfe8")
 	env.ambient_light_energy=0.76
 	env.adjustment_enabled=true
-	env.adjustment_brightness=1.07
-	env.adjustment_contrast=1.06
-	env.adjustment_saturation=1.05
+	env.adjustment_brightness=1.0
+	env.adjustment_contrast=1.02
+	env.adjustment_saturation=0.96
 	var world:=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
@@ -169,8 +170,8 @@ func create_world() -> void:
 	pavement_material.shader=surface_shader
 	pavement_material.set_shader_parameter("tint",Color("a5a29b"))
 	pavement_material.set_shader_parameter("surface_type",1)
-	physical_road=photo_material("asphalt",0.48,Color("d4d0c8"))
-	physical_paving=photo_material("paving",0.70,Color("d4d1cb"))
+	physical_road=photo_material("asphalt",0.65,Color("aaa8a4"))
+	physical_paving=photo_material("paving",0.36,Color("c4c0b9"))
 	physical_stone=photo_material("stone",0.35,Color.WHITE)
 	var ground:=block(Vector3(0,-0.25,-15),Vector3(156,0.5,160),Color("4b4d50"),true)
 	# Original procedural asphalt, small grain, no external assets.
@@ -410,6 +411,10 @@ func create_hud() -> void:
 	hud.add_child(full)
 	anchor(full,Vector4(1,0,1,0),Vector4(-180,108,-16,162))
 	full.pressed.connect(func():DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN))
+	var recenter:=button("Visuale")
+	hud.add_child(recenter)
+	anchor(recenter,Vector4(1,1,1,1),Vector4(-150,-230,-24,-174))
+	recenter.pressed.connect(player.recenter_camera)
 	interact_button=button("Parla / Interagisci")
 	hud.add_child(interact_button)
 	anchor(interact_button,Vector4(1,1,1,1),Vector4(-250,-96,-24,-26))
@@ -545,7 +550,7 @@ func _process(dt:float) -> void:
 			if started:
 				save_game()
 	var daylight:=clampf(sin((day_time-6.0)*PI/12.0),0.0,1.0)
-	sun.light_energy=0.12+daylight*1.28
+	sun.light_energy=0.12+daylight*1.18
 	sun.light_color=Color("e5c4a4").lerp(Color("fff3dc"),daylight)
 	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
 	env.ambient_light_energy=0.40+daylight*0.48
@@ -727,7 +732,7 @@ func street_upgrade() -> void:
 			block(Vector3(x,0.78,z),Vector3(0.51,0.08,0.51),Color("323b35"))
 
 func show_credits() -> void:
-	show_panel("Crediti grafici","Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant, Executive Sedan, Hot Hatchback, Young Staked Tree. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
+	show_panel("Crediti grafici","Protagonista opzionale: Ara 3D Gen, MakeHuman CC0, animazioni CMU Graphics Lab. Modelli: Man in Hoodie, Woman in Denim Jacket, Older Man in Cardigan, Apartment Block 01/02, Fire Hydrant, Executive Sedan, Hot Hatchback, Young Staked Tree. Autore: vinish.dev (vinish.dev/free-3d-models/). Licenza CC BY 4.0 (creativecommons.org/licenses/by/4.0/). Edifici ridimensionati per la mappa. Animazioni integrate con velocità adattata.",[["Chiudi",close_panel]])
 
 func person_collision(npc:Node3D) -> void:
 	var body:=StaticBody3D.new()
@@ -788,12 +793,13 @@ func photo_material(key:String,scale_per_meter:float,tint:Color) -> StandardMate
 	m.uv1_world_triplanar=true
 	m.uv1_scale=Vector3.ONE*scale_per_meter
 	m.roughness=0.92
+	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if ResourceLoader.exists(base+"_roughness.jpg"):
 		m.roughness_texture=load(base+"_roughness.jpg") as Texture2D
 	if ResourceLoader.exists(base+"_normalgl.jpg"):
 		m.normal_enabled=true
 		m.normal_texture=load(base+"_normalgl.jpg") as Texture2D
-		m.normal_scale=0.55
+		m.normal_scale=0.22
 	return m
 
 func skyline_tower(p:Vector3,w:float,floors:int,variant:int) -> void:

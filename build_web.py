@@ -18,6 +18,7 @@ def godot_run(binary, *args):
 
 subprocess.run([sys.executable, str(ROOT / "fetch_assets.py")], check=True)
 subprocess.run([sys.executable, str(ROOT / "fetch_surfaces.py")], check=True)
+subprocess.run([sys.executable, str(ROOT / "generate_hero.py")], check=True)
 
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td)
@@ -43,6 +44,20 @@ with tempfile.TemporaryDirectory() as td:
     out.mkdir(exist_ok=True)
     # Import resources and execute a short headless smoke test before export.
     godot_run(binary, "--editor", "--import")
+    # Dynamically loaded 3D images are not always detected by the importer.
+    # Explicit mipmaps and normal-map import reduce aliasing and preserve detail.
+    import re
+    changed = False
+    for p in (ROOT / "assets" / "surfaces").glob("*.jpg.import"):
+        source = p.read_text()
+        updated = re.sub(r"(?m)^mipmaps/generate=.*$", "mipmaps/generate=true", source)
+        if "_normalgl.jpg" in p.name:
+            updated = re.sub(r"(?m)^compress/normal_map=.*$", "compress/normal_map=1", updated)
+        if source != updated:
+            p.write_text(updated)
+            changed = True
+    if changed:
+        godot_run(binary, "--editor", "--import")
     godot_run(binary, "--quit-after", "30")
     godot_run(binary, "--export-release", "Web", str(out / "index.html"))
     for name in ("index.html", "index.wasm", "index.pck", "index.js"):
