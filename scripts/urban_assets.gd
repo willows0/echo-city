@@ -45,9 +45,8 @@ static func person(key:String,parent:Node3D) -> AnimationPlayer:
 		return null
 	# Correct orientation observed in Android screenshot: no extra half turn.
 	model.rotation.y=PI if key=="hero_real" else 0.0
-	if key=="hero_real" or key=="hero_hoodie_mocap" or key=="hero":
-		if key!="hero":
-			fit_person(model,1.77)
+	if key=="hero_real":
+		fit_person(model,1.77)
 		var sk:=find_skeleton(model)
 		if sk!=null:
 			var stance:=Stance.new()
