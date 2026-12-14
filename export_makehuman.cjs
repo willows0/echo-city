@@ -26,7 +26,7 @@ const fs = require('node:fs/promises');
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const settings=window.__exportSettings();
       if(settings.sex!=='male'||!['hoodie','jeans','shoes'].every(x=>settings.outfit.includes(x))) throw Error('outfit mismatch');
-      const buf=await window.__export({shape:'baked',pose:'rest',animations:['idle','walk','run'],fps:60,textureSize:1024,removeHiddenSkin:true,dynamicMorphs:false,merge:false});
+      const buf=await window.__export({shape:'baked',pose:'rest',animations:['idle','walk','run'],fps:60,textureSize:2048,removeHiddenSkin:true,dynamicMorphs:false,merge:false});
       const bytes=new Uint8Array(buf);
       let binary='';
       for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
