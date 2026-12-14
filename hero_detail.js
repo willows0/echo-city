@@ -64,7 +64,7 @@ window.echoDetailGLB=async function(buffer) {
       for(let i=0;i<count;i+=3){
         const ids=[vi(i),vi(i+1),vi(i+2)];
         const P=ids.map(k=>[pos.at(k,0),pos.at(k,1),pos.at(k,2)]);
-        if(Math.max(...P.map(v=>v[2]))<=0||Math.max(...ids.map(k=>norm.at(k,2)))<0.12)continue;
+        // Process front and back UV islands; cords remain front-only.
         // Include shoulders in cloth relief.
         const U=ids.map(k=>[uv.at(k,0)*w,uv.at(k,1)*h]);
         const [a,b,c]=U, den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
@@ -81,7 +81,10 @@ window.echoDetailGLB=async function(buffer) {
           const lower=Math.exp(-(((rel-.12)/.12)**2));
           const shoulder=Math.exp(-(((rel-.82)/.12)**2))*Math.exp(-(((ax-.13)/.13)**2));
           const wave=Math.sin(75*Y+17*ax+1.6*Math.sin(24*X+5*Z));
-          folds[y*w+x]=Math.max(folds[y*w+x],(.5+.5*wave)*(.11*lower+.08*shoulder));
+          const backHood=Z<0&&rel>.68&&rel<1.15&&ax<.21;
+          const hoodSeam=backHood?Math.exp(-((X/.0028)*(X/.0028)))*.13:0;
+          const hoodFold=backHood?Math.exp(-(((rel-.84)/.13)**2))*(.025+.055*(.5+.5*Math.sin(52*ax+17*Y))):0;
+          folds[y*w+x]=Math.max(folds[y*w+x],(.5+.5*wave)*(.11*lower+.08*shoulder)+hoodSeam+hoodFold);
           if(Z<=0||faceNormal<.15)continue;
           const t=(start-Y)/(start-end), side=X<0?-1:1, cordEnd=end+side*.009;
           const curve=side*(.033+.012*Math.sin(Math.PI*Math.max(0,Math.min(1,t)))+.005*t);
