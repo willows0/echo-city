@@ -30,7 +30,20 @@ def validate(path):
         raise ValueError("clothing meshes not found")
     if len(doc.get("images",[]))<3:
         raise ValueError("missing surface textures")
-    print("MAKEHUMAN_EXPORT_OK",len(data),"clips",sorted(names),"outfit",settings["outfit"],flush=True)
+    # Use the authored in-place velocity, not a guessed stride distance.
+    speeds={}
+    for a in doc.get("animations",[]):
+        name=a.get("name","").lower()
+        if name in ("walk","run"):
+            speed=float(a.get("extras",{}).get("rootMotion",{}).get("speed",0))
+            if not 0.3<=speed<=8.0:
+                raise ValueError("invalid rootMotion speed "+name+": "+str(speed))
+            speeds[name]=speed
+    if set(speeds)!={"walk","run"} or speeds["run"]<=speeds["walk"]:
+        raise ValueError("missing locomotion metadata")
+    (ROOT/"scripts/hero_motion_data.gd").write_text("extends RefCounted\nconst WALK_SPEED:float="+str(speeds["walk"])+"\nconst RUN_SPEED:float="+str(speeds["run"])+"\n")
+    print("MAKEHUMAN_MOTION_SPEEDS",speeds,flush=True)
+    print("MAKEHUMAN_EXPORT_OK",len(data),"clips",sorted(names),"outfit",settings["outfit"],"images",len(doc.get("images",[])),flush=True)
 
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
@@ -76,4 +89,5 @@ try:
                 server.server_close()
 except Exception as exc:
     DEST.unlink(missing_ok=True)
-    print("MAKEHUMAN_EXPORT_FALLBACK",repr(exc),flush=True)
+    print("MAKEHUMAN_EXPORT_FAILED",repr(exc),flush=True)
+    raise SystemExit("Required MakeHuman export failed; leave previous deployment live")
