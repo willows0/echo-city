@@ -13,6 +13,12 @@ func verify_motion() -> void:
 		print("ECHO_MOTION_FAIL missing original rig")
 		quit(1)
 		return
+	var selected:=String(player.locomotion.get_meta("echo_asset","unknown"))
+	if ResourceLoader.exists("res://assets/urban/hero_makehuman.glb") and selected!="hero_makehuman":
+		print("ECHO_MOTION_FAIL MakeHuman candidate failed to load")
+		quit(1)
+		return
+	print("ECHO_TEST_HERO ",selected)
 	city.begin()
 	player.look_yaw=0.0
 	player.position=Vector3(0,0.12,12)
