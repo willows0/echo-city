@@ -19,6 +19,10 @@ func verify_motion() -> void:
 		quit(1)
 		return
 	print("ECHO_TEST_HERO ",selected)
+	if player.blink_targets.is_empty():
+		print("ECHO_MOTION_FAIL missing blink morphs")
+		quit(1)
+		return
 	city.begin()
 	player.look_yaw=0.0
 	player.position=Vector3(0,0.12,12)
