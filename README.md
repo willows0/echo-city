@@ -1,6 +1,6 @@
 # ECHO CITY — I segreti della metropoli
 
-**Versione 0.1.0 · prototipo 3D narrativo per Android, offline**
+**Versione 0.1.1 · prototipo 3D narrativo per Android, offline**
 
 Un messaggio sconosciuto conduce il protagonista alla scoperta di un archivio urbano dimenticato. Il gioco è privo di armi, combattimenti e violenza. La progressione avviene attraverso esplorazione, dialoghi e un enigma.
 
@@ -24,7 +24,7 @@ Documentazione: https://docs.godotengine.org/en/stable/tutorials/export/exportin
 
 ## Contenuto della demo
 
-- Un quartiere urbano 3D generato dal codice, geometrie stilizzate e collisioni.
+- Un quartiere urbano 3D generato dal codice, geometrie procedurali provvisorie, facciate con finestre, asfalto, marciapiedi e collisioni.
 - Personaggio in terza persona, movimento, corsa e camera orbitale.
 - Quattro missioni sequenziali: Il messaggio misterioso, La fotografia, Una città dimenticata, Il codice Aurora.
 - Tre interlocutori e un terminale con enigma, telefono virtuale, indicatore della missione, salvataggio locale e ciclo luminoso giorno/notte.
@@ -32,7 +32,7 @@ Documentazione: https://docs.godotengine.org/en/stable/tutorials/export/exportin
 
 ## Limiti attuali e prossimi passi
 
-La grafica è provvisoria, i personaggi sono statici e gli edifici non hanno interni. Non sono ancora implementati traffico, veicoli guidabili, trasporti, audio, animazioni scheletriche, arredamento, meteo o l'intera storia. Non è stato eseguito il motore Godot in questo ambiente: la compilazione, i controlli multitouch e le prestazioni su Android devono essere verificati. Non è incluso un APK.
+La grafica è provvisoria, gli NPC sono statici e i personaggi sono modelli procedurali provvisori, non fotorealistici e gli edifici non hanno interni. Non sono ancora implementati traffico, veicoli guidabili, trasporti, audio, animazioni scheletriche, arredamento, meteo o l'intera storia. Non è stato eseguito il motore Godot in questo ambiente: la compilazione, i controlli multitouch e le prestazioni su Android devono essere verificati. Non è incluso un APK.
 
 Prossimo obiettivo: test su Android, sostituzione delle geometrie provvisorie con asset originali/appropriatamente licenziati, NPC animati, stazione esplorabile e secondo capitolo.
 
@@ -43,3 +43,6 @@ Prossimo obiettivo: test su Android, sostituzione delle geometrie provvisorie co
 - `scripts/city.gd`: ambiente, missioni, HUD e salvataggio.
 - `scripts/player.gd`: personaggio, camera e controlli.
 - `icon.svg`: icona provvisoria originale.
+
+## Direzione artistica realistica
+Vedi `ART_DIRECTION.md`. Questa revisione introduce cielo procedurale, materiali differenziati, finestre in MultiMesh, figure con proporzioni umane e movimento rudimentale delle gambe e braccia. Il realismo finale richiede modelli e texture di produzione. `scripts/human.gd` contiene la figura procedurale condivisa.

@@ -1,0 +1,499 @@
+extends Node3D
+const Player = preload("res://scripts/player.gd")
+const Human = preload("res://scripts/human.gd")
+const SAVE_PATH = "user://echo_city_v1.json"
+const QUESTS = [
+	{"title":"Il messaggio misterioso","place":"Piazza Aurora","pos":Vector3(0,0,-12),"speaker":"Nora","dialog":"Il messaggio era mio. Ho trovato una fotografia di una stazione che non compare più sulle mappe. Elia, il fotografo, sa qualcosa. Cercalo alla Galleria Nord."},
+	{"title":"La fotografia","place":"Galleria Nord","pos":Vector3(30,0,-29),"speaker":"Elia","dialog":"Questa fotografia risale al 1998. Sul retro c'è scritto AURORA. La biblioteca conserva i vecchi progetti della metropolitana. Chiedi a Sofia."},
+	{"title":"Una città dimenticata","place":"Biblioteca Civica","pos":Vector3(-30,0,-29),"speaker":"Sofia","dialog":"Aurora era un progetto per conservare i ricordi della città. Ho trovato il simbolo della sua chiave: un sole, una luna e tre stelle."},
+	{"title":"Il codice Aurora","place":"Ingresso della stazione","pos":Vector3(0,0,-58),"speaker":"Terminale Aurora","dialog":"Archivio civico Echo: seleziona il simbolo indicato nel documento della biblioteca."}
+]
+var player: Player
+var quest := 0
+var marker: Label3D
+var hud: Control
+var quest_label: Label
+var distance_label: Label
+var clock_label: Label
+var interact_button: Button
+var panel: PanelContainer
+var panel_title: Label
+var panel_text: Label
+var panel_actions: VBoxContainer
+var knob: Panel
+var move_finger := -1
+var look_finger := -1
+var move_origin := Vector2.ZERO
+var modal := false
+var elapsed := 0.0
+var rng := RandomNumberGenerator.new()
+var mats := {}
+var sun: DirectionalLight3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var day_time := 16.0
+var started := false
+var windows: MultiMeshInstance3D
+var window_transforms: Array[Transform3D] = []
+
+func _ready() -> void:
+	rng.seed=4192
+	create_world()
+	player=Player.new()
+	add_child(player)
+	player.position=Vector3(0,0.1,12)
+	load_game()
+	marker=sign3d("",Vector3.ZERO,42)
+	marker.modulate=Color("f4d396")
+	create_hud()
+	update_quest()
+	show_panel("ECHO CITY","I segreti della metropoli\n\nUna fotografia. Un messaggio sconosciuto. Una città che ha dimenticato il suo passato.\n\nSegui l'indicatore. Joystick a sinistra, visuale a destra.",[["Continua" if started else "Inizia l'avventura",begin]])
+
+func begin() -> void:
+	started=true
+	close_panel()
+	save_game()
+
+func material(color: Color) -> StandardMaterial3D:
+	var key:=color.to_html()
+	if not mats.has(key):
+		var m:=StandardMaterial3D.new()
+		m.albedo_color=color
+		m.roughness=0.85
+		mats[key]=m
+	return mats[key]
+
+func block(pos: Vector3,size: Vector3,color: Color,solid:=false) -> MeshInstance3D:
+	var obj:=MeshInstance3D.new()
+	var mesh:=BoxMesh.new()
+	mesh.size=size
+	obj.mesh=mesh
+	obj.material_override=material(color)
+	obj.position=pos
+	add_child(obj)
+	if solid:
+		var body:=StaticBody3D.new()
+		obj.add_child(body)
+		var shape:=CollisionShape3D.new()
+		var box:=BoxShape3D.new()
+		box.size=size
+		shape.shape=box
+		body.add_child(shape)
+	return obj
+
+func cylinder(pos: Vector3,r:float,h:float,color:Color) -> void:
+	var obj:=MeshInstance3D.new()
+	var mesh:=CylinderMesh.new()
+	mesh.top_radius=r
+	mesh.bottom_radius=r
+	mesh.height=h
+	mesh.radial_segments=10
+	obj.mesh=mesh
+	obj.material_override=material(color)
+	obj.position=pos
+	add_child(obj)
+
+func sign3d(words:String,pos:Vector3,size:=38) -> Label3D:
+	var lab:=Label3D.new()
+	lab.text=words
+	lab.font_size=size
+	lab.pixel_size=0.009
+	lab.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	lab.outline_size=5
+	lab.position=pos
+	add_child(lab)
+	return lab
+
+func create_world() -> void:
+	env=Environment.new()
+	env.background_mode=Environment.BG_SKY
+	var sky:=Sky.new()
+	sky_mat=ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color=Color("527a9c")
+	sky_mat.sky_horizon_color=Color("d4d8d8")
+	sky_mat.ground_bottom_color=Color("575b60")
+	sky_mat.ground_horizon_color=Color("c4c6c6")
+	sky.sky_material=sky_mat
+	env.sky=sky
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("bac8d4")
+	env.ambient_light_energy=0.6
+	var world:=WorldEnvironment.new()
+	world.environment=env
+	add_child(world)
+	sun=DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-42,-40,0)
+	sun.light_energy=1.1
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=65.0
+	add_child(sun)
+	var ground:=block(Vector3(0,-0.25,-15),Vector3(156,0.5,160),Color("4b4d50"),true)
+	# Original procedural asphalt, small grain, no external assets.
+	var noise:=FastNoiseLite.new()
+	noise.seed=4192
+	noise.frequency=0.19
+	var tex:=NoiseTexture2D.new()
+	tex.width=256
+	tex.height=256
+	tex.noise=noise
+	tex.seamless=true
+	var asphalt:=StandardMaterial3D.new()
+	asphalt.albedo_color=Color("626468")
+	asphalt.albedo_texture=tex
+	asphalt.uv1_scale=Vector3(75,75,1)
+	asphalt.roughness=0.97
+	ground.material_override=asphalt
+	for x in [-60,-30,0,30,60]:
+		for z in range(-85,63,5):
+			block(Vector3(x,0.012,z),Vector3(0.12,0.02,2.1),Color("c4c3b9"))
+	for z in [-60,-30,0,30]:
+		for x in range(-72,73,5):
+			block(Vector3(x,0.014,z),Vector3(2.1,0.02,0.12),Color("c4c3b9"))
+	for x in [-45,-15,15,45]:
+		for z in [-75,-45,-15,15,45]:
+			block(Vector3(x,0.055,z),Vector3(23,0.11,23),Color("aaa8a1"),true)
+			for dx in [-5.7,5.7]:
+				for dz in [-5.7,5.7]:
+					if abs(x)==15 and z==-15 and dx*x<0 and dz<0:
+						tree(Vector3(x+dx,0.11,z+dz))
+					else:
+						building(Vector3(x+dx,0.11,z+dz))
+	for x in [-30,0,30]:
+		for z in [-30,0,30]:
+			for i in range(-3,4):
+				block(Vector3(x+i*0.9,0.017,z+4.0),Vector3(0.46,0.02,2.8),Color("deddd4"))
+	for z in [-50,-20,10,40]:
+		for x in [-34,-4,26,56]:
+			cylinder(Vector3(x,2.2,z),0.07,4.4,Color("55595a"))
+			block(Vector3(x+0.38,4.35,z),Vector3(0.85,0.13,0.26),Color("53595c"))
+			block(Vector3(x+0.64,4.27,z),Vector3(0.32,0.035,0.19),Color("e7debd"))
+			block(Vector3(x,0.32,z+2),Vector3(1.6,0.10,0.42),Color("756451"))
+	for i in range(24):
+		var a:=TAU*float(i)/24.0
+		var h:=rng.randf_range(22,58)
+		block(Vector3(cos(a)*92,h/2,sin(a)*92-15),Vector3(11,h,12),Color("7d8992"))
+	for x in [-77,77]:
+		block(Vector3(x,2,-15),Vector3(1,4,160),Color.WHITE,true).visible=false
+	for z in [-94,64]:
+		block(Vector3(0,2,z),Vector3(156,4,1),Color.WHITE,true).visible=false
+	for i in range(3):
+		var p:Vector3=QUESTS[i]["pos"]
+		var npc:=Node3D.new()
+		npc.position=p
+		add_child(npc)
+		Human.build(npc,[Color("8a6957"),Color("516b80"),Color("746379")][i])
+		sign3d(QUESTS[i]["place"],p+Vector3(2.8,2.4,0),32)
+	block(Vector3(0,0.55,-58),Vector3(0.55,1.1,0.35),Color("575d60"))
+	block(Vector3(0,1.17,-58),Vector3(0.60,0.35,0.30),Color("3a4b51"))
+	for i in range(12):
+		var npc:=Node3D.new()
+		npc.position=Vector3([-60,-30,0,30,60][i%5]+3,0,-80+i*11)
+		add_child(npc)
+		Human.build(npc,Color.from_hsv(rng.randf(),0.20,0.53))
+	# Batch windows: one mesh submission instead of thousands of nodes.
+	windows=MultiMeshInstance3D.new()
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	var mesh:=BoxMesh.new()
+	mesh.size=Vector3(1.0,1.35,0.04)
+	mm.mesh=mesh
+	mm.instance_count=window_transforms.size()
+	for i in range(window_transforms.size()):
+		mm.set_instance_transform(i,window_transforms[i])
+	windows.multimesh=mm
+	var glass:=StandardMaterial3D.new()
+	glass.albedo_color=Color("415560")
+	glass.metallic=0.25
+	glass.roughness=0.28
+	windows.material_override=glass
+	add_child(windows)
+
+func building(p:Vector3) -> void:
+	var floors:=rng.randi_range(2,7)
+	var h:=float(floors)*3.1
+	var w:=rng.randf_range(7.5,9.0)
+	var palette:=[Color("969a98"),Color("b8ad99"),Color("8d969b"),Color("b1a59c")]
+	block(p+Vector3(0,h/2,0),Vector3(w,h,w),palette[rng.randi_range(0,3)],true)
+	block(p+Vector3(0,h+0.12,0),Vector3(w+0.16,0.24,w+0.16),Color("63696a"))
+	for floor_i in range(floors):
+		var y:=float(floor_i)*3.1+1.65
+		for side in [-1,1]:
+			for c in [-2.4,0.0,2.4]:
+				window_transforms.append(Transform3D(Basis.IDENTITY,p+Vector3(c,y,side*(w/2+0.025))))
+				window_transforms.append(Transform3D(Basis(Vector3.UP,PI/2),p+Vector3(side*(w/2+0.025),y,c)))
+	block(p+Vector3(0,1.12,w/2+0.04),Vector3(1.25,2.24,0.09),Color("344249"))
+	block(p+Vector3(0,2.42,w/2+0.18),Vector3(1.85,0.14,0.55),Color("6b6d69"))
+
+func tree(p:Vector3) -> void:
+	cylinder(p+Vector3(0,1.3,0),0.16,2.6,Color("766657"))
+	for i in range(4):
+		var crown:=MeshInstance3D.new()
+		var mesh:=SphereMesh.new()
+		mesh.radius=0.95
+		mesh.height=1.9
+		mesh.radial_segments=10
+		mesh.rings=6
+		crown.mesh=mesh
+		crown.position=p+Vector3(cos(i*1.6)*0.55,2.7+float(i%2)*0.45,sin(i*1.6)*0.55)
+		crown.material_override=material(Color("596b47"))
+		add_child(crown)
+
+func style(color:Color,radius:=12) -> StyleBoxFlat:
+	var s:=StyleBoxFlat.new()
+	s.bg_color=color
+	s.set_corner_radius_all(radius)
+	s.content_margin_left=16
+	s.content_margin_right=16
+	s.content_margin_top=10
+	s.content_margin_bottom=10
+	return s
+
+func button(title:String) -> Button:
+	var b:=Button.new()
+	b.text=title
+	b.custom_minimum_size=Vector2(105,54)
+	b.add_theme_font_size_override("font_size",22)
+	b.add_theme_stylebox_override("normal",style(Color("34444f")))
+	b.add_theme_stylebox_override("pressed",style(Color("816a49")))
+	b.focus_mode=Control.FOCUS_NONE
+	return b
+
+func anchor(c:Control,a:Vector4,m:Vector4) -> void:
+	c.anchor_left=a.x
+	c.anchor_top=a.y
+	c.anchor_right=a.z
+	c.anchor_bottom=a.w
+	c.offset_left=m.x
+	c.offset_top=m.y
+	c.offset_right=m.z
+	c.offset_bottom=m.w
+
+func create_hud() -> void:
+	var layer:=CanvasLayer.new()
+	add_child(layer)
+	hud=Control.new()
+	layer.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var info:=PanelContainer.new()
+	hud.add_child(info)
+	info.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	anchor(info,Vector4(0,0,0,0),Vector4(22,20,560,114))
+	info.add_theme_stylebox_override("panel",style(Color(0.08,0.11,0.14,0.87)))
+	var v:=VBoxContainer.new()
+	info.add_child(v)
+	v.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	quest_label=Label.new()
+	quest_label.add_theme_font_size_override("font_size",25)
+	quest_label.modulate=Color("e9cf9a")
+	v.add_child(quest_label)
+	distance_label=Label.new()
+	distance_label.add_theme_font_size_override("font_size",20)
+	v.add_child(distance_label)
+	clock_label=Label.new()
+	hud.add_child(clock_label)
+	anchor(clock_label,Vector4(1,0,1,0),Vector4(-215,20,-24,52))
+	clock_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var phone:=button("Telefono · M")
+	hud.add_child(phone)
+	anchor(phone,Vector4(1,0,1,0),Vector4(-230,64,-24,124))
+	phone.pressed.connect(show_phone)
+	interact_button=button("Interagisci · E")
+	hud.add_child(interact_button)
+	anchor(interact_button,Vector4(1,1,1,1),Vector4(-250,-96,-24,-26))
+	interact_button.pressed.connect(interact)
+	var run:=button("Corri")
+	hud.add_child(run)
+	anchor(run,Vector4(1,1,1,1),Vector4(-160,-168,-24,-108))
+	run.button_down.connect(func():player.running=true)
+	run.button_up.connect(func():player.running=false)
+	var stick:=Panel.new()
+	hud.add_child(stick)
+	anchor(stick,Vector4(0,1,0,1),Vector4(28,-204,204,-28))
+	stick.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	stick.add_theme_stylebox_override("panel",style(Color(0.12,0.15,0.17,0.48),88))
+	knob=Panel.new()
+	stick.add_child(knob)
+	knob.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	knob.size=Vector2(72,72)
+	knob.position=Vector2(52,52)
+	knob.add_theme_stylebox_override("panel",style(Color(0.8,0.83,0.84,0.67),36))
+	panel=PanelContainer.new()
+	hud.add_child(panel)
+	anchor(panel,Vector4(0.5,0.5,0.5,0.5),Vector4(-340,-225,340,225))
+	panel.add_theme_stylebox_override("panel",style(Color("18232b"),18))
+	var content:=VBoxContainer.new()
+	content.add_theme_constant_override("separation",14)
+	panel.add_child(content)
+	panel_title=Label.new()
+	panel_title.add_theme_font_size_override("font_size",32)
+	panel_title.modulate=Color("e8cc94")
+	panel_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(panel_title)
+	panel_text=Label.new()
+	panel_text.add_theme_font_size_override("font_size",23)
+	panel_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	panel_text.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	content.add_child(panel_text)
+	panel_actions=VBoxContainer.new()
+	content.add_child(panel_actions)
+	panel.hide()
+
+func show_panel(title:String,body:String,actions:Array) -> void:
+	modal=true
+	player.active=false
+	player.move_input=Vector2.ZERO
+	player.running=false
+	move_finger=-1
+	look_finger=-1
+	knob.position=Vector2(52,52)
+	panel_title.text=title
+	panel_text.text=body
+	for c in panel_actions.get_children():
+		panel_actions.remove_child(c)
+		c.queue_free()
+	for action in actions:
+		var b:=button(action[0])
+		b.pressed.connect(action[1])
+		panel_actions.add_child(b)
+	panel.show()
+
+func close_panel() -> void:
+	modal=false
+	panel.hide()
+	player.active=true
+
+func show_phone() -> void:
+	if modal:
+		return
+	var body:="Archivio Echo\nMissioni completate: %d / %d" % [quest,QUESTS.size()]
+	if quest<QUESTS.size():
+		body+="\n\nProssima tappa: "+QUESTS[quest]["place"]
+	if quest>=3:
+		body+="\n\nIndizio: un sole, una luna e tre stelle."
+	show_panel("Telefono",body,[["Chiudi",close_panel]])
+
+func interact() -> void:
+	if modal or quest>=QUESTS.size():
+		return
+	if player.position.distance_to(QUESTS[quest]["pos"])>4.5:
+		return
+	var q:Dictionary=QUESTS[quest]
+	if quest==3:
+		show_panel(q["speaker"],q["dialog"],[["Sole, luna e tre stelle",finish_quest],["Due lune e un fulmine",wrong_answer],["Una stella e due soli",wrong_answer]])
+	else:
+		show_panel(q["speaker"],q["dialog"],[["Continua",finish_quest]])
+
+func wrong_answer() -> void:
+	show_panel("Codice non riconosciuto","Rileggi l'indizio della biblioteca nel telefono.",[["Riprova",retry_answer],["Torna in città",close_panel]])
+
+func retry_answer() -> void:
+	close_panel()
+	interact()
+
+func finish_quest() -> void:
+	quest+=1
+	update_quest()
+	save_game()
+	if quest==QUESTS.size():
+		show_panel("Capitolo 1 completato","L'archivio contiene migliaia di ricordi dei cittadini. Il progetto Echo non è mai stato chiuso.",[["Esplora la città",close_panel]])
+	else:
+		close_panel()
+
+func update_quest() -> void:
+	if quest>=QUESTS.size():
+		marker.hide()
+		quest_label.text="Esplorazione libera"
+		return
+	marker.position=QUESTS[quest]["pos"]+Vector3(0,2.65,0)
+	marker.text="◆ "+QUESTS[quest]["place"]
+	quest_label.text="%02d · %s" % [quest+1,QUESTS[quest]["title"]]
+
+func _process(dt:float) -> void:
+	if quest<QUESTS.size():
+		var delta:Vector3=QUESTS[quest]["pos"]-player.position
+		var distance:=Vector2(delta.x,delta.z).length()
+		var relative:=wrapf(atan2(-delta.x,-delta.z)-player.look_yaw,-PI,PI)
+		var arrow:="↑" if abs(relative)<0.6 else ("←" if relative>0 else "→")
+		if abs(relative)>2.6:
+			arrow="↓"
+		distance_label.text="%s  %s  ·  %d m" % [arrow,QUESTS[quest]["place"],int(distance)]
+		interact_button.visible=distance<4.2 and not modal
+	else:
+		distance_label.text="Capitolo 1 completato"
+		interact_button.hide()
+	if not modal:
+		day_time=fmod(day_time+dt*0.012,24)
+		elapsed+=dt
+		if elapsed>15.0:
+			elapsed=0.0
+			if started:
+				save_game()
+	var daylight:=clampf(sin((day_time-6.0)*PI/12.0),0.0,1.0)
+	sun.light_energy=0.06+daylight*1.2
+	sun.rotation_degrees=Vector3(-maxf(8.0,daylight*65.0),day_time*15.0,0)
+	env.ambient_light_energy=0.22+daylight*0.48
+	sky_mat.sky_top_color=Color("101a2b").lerp(Color("527a9c"),daylight)
+	sky_mat.sky_horizon_color=Color("293443").lerp(Color("d4d8d8"),daylight)
+	clock_label.text="%02d:%02d · Aurora" % [int(day_time),int(fmod(day_time,1.0)*60)]
+
+func _unhandled_input(event:InputEvent) -> void:
+	if modal:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_E:
+			interact()
+		elif event.keycode==KEY_M:
+			show_phone()
+	if event is InputEventScreenTouch and event.pressed:
+		if event.position.x<get_viewport().get_visible_rect().size.x*0.48 and event.position.y>get_viewport().get_visible_rect().size.y*0.42 and move_finger==-1:
+			move_finger=event.index
+			move_origin=event.position
+		elif look_finger==-1:
+			look_finger=event.index
+	if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT)!=0:
+		player.turn(event.relative)
+
+func _input(event:InputEvent) -> void:
+	if not is_instance_valid(player) or not is_instance_valid(knob) or modal:
+		return
+	if event is InputEventScreenTouch and not event.pressed:
+		if event.index==move_finger:
+			move_finger=-1
+			player.move_input=Vector2.ZERO
+			knob.position=Vector2(52,52)
+		if event.index==look_finger:
+			look_finger=-1
+	if event is InputEventScreenDrag:
+		if event.index==move_finger:
+			player.move_input=((event.position-move_origin)/72.0).limit_length()
+			knob.position=Vector2(52,52)+player.move_input*52.0
+		elif event.index==look_finger:
+			player.turn(event.relative)
+
+func save_game() -> void:
+	var file:=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
+	if file:
+		var p:Vector3=player.position
+		file.store_string(JSON.stringify({"quest":quest,"pos":[p.x,p.y,p.z],"yaw":player.look_yaw,"time":day_time,"started":started}))
+
+func load_game() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var file:=FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if not file:
+		return
+	var data=JSON.parse_string(file.get_as_text())
+	if not data is Dictionary:
+		return
+	quest=clampi(int(data.get("quest",0)),0,QUESTS.size())
+	var pos=data.get("pos",[])
+	if pos is Array and pos.size()==3:
+		player.position=Vector3(clampf(float(pos[0]),-75,75),clampf(float(pos[1]),0.1,4),clampf(float(pos[2]),-92,62))
+	player.look_yaw=float(data.get("yaw",0))
+	day_time=clampf(float(data.get("time",16)),0,23.99)
+	started=bool(data.get("started",false))
+
+func _notification(what:int) -> void:
+	if (what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_CLOSE_REQUEST) and is_instance_valid(player) and started:
+		save_game()
