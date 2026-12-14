@@ -412,7 +412,7 @@ func create_hud() -> void:
 	hud.add_child(phone)
 	anchor(phone,Vector4(1,0,1,0),Vector4(-180,48,-16,102))
 	phone.pressed.connect(show_phone)
-	var full:=button("Schermo intero")
+	var full:=button("Schermo")
 	hud.add_child(full)
 	anchor(full,Vector4(1,0,1,0),Vector4(-180,108,-16,162))
 	full.pressed.connect(func():DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN))
@@ -562,12 +562,12 @@ func _process(dt:float) -> void:
 			if started:
 				save_game()
 	var daylight:=clampf(sin((day_time-6.0)*PI/12.0),0.0,1.0)
-	sun.light_energy=0.12+daylight*1.18
+	sun.light_energy=0.12+daylight*0.94
 	sun.light_color=Color("e5c4a4").lerp(Color("fff3dc"),daylight)
 	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
-	env.ambient_light_energy=0.40+daylight*0.48
+	env.ambient_light_energy=0.40+daylight*0.40
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
-	clock_label.text="%02d:%02d · Aurora · 0.2.5" % [int(day_time),int(fmod(day_time,1.0)*60)]
+	clock_label.text="%02d:%02d · Aurora · 0.2.6" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:
 	if modal:
