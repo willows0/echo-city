@@ -45,18 +45,20 @@ func _process_modification() -> void:
 	var c1:=chains[1]
 	var a:=sk.get_bone_global_pose(c0.z).origin
 	var b:=sk.get_bone_global_pose(c1.z).origin
-	var scale_x:=maxf(sk.global_basis.x.length(),0.001)
-	var width:=absf(a.x-b.x)*scale_x
-	var limit:=lerpf(0.19,0.24,running_weight)
-	if width>limit:
-		var middle:=(a.x+b.x)*0.5
-		var half_target:=limit/(2.0*scale_x)
-		var max_adjust:=0.08/scale_x
-		for chain in chains:
-			var old:=sk.get_bone_global_pose(chain.z).origin
-			var goal:=old
-			goal.x=move_toward(old.x,middle+signf(old.x-middle)*half_target,max_adjust)
-			solve_leg(sk,chain,goal)
+	var right:Vector3=forward_reference.global_transform.basis.x.normalized() if is_instance_valid(forward_reference) else Vector3.RIGHT
+	var world_a:=sk.to_global(a)
+	var world_b:=sk.to_global(b)
+	var width:=absf((world_a-world_b).dot(right))
+	var limit:=lerpf(0.18,0.23,running_weight)
+	var middle:=(world_a+world_b)*0.5
+	for chain in chains:
+		var old:=sk.get_bone_global_pose(chain.z).origin
+		var goal_world:=sk.to_global(old)
+		if width>limit:
+			var lateral:=(goal_world-middle).dot(right)
+			var target:=clampf(lateral,-limit*0.5,limit*0.5)
+			goal_world+=right*clampf(target-lateral,-0.09,0.09)
+		solve_leg(sk,chain,sk.to_local(goal_world))
 	align_feet(sk)
 
 func solve_leg(sk:Skeleton3D,chain:Vector3i,goal:Vector3) -> void:
@@ -78,6 +80,16 @@ func solve_leg(sk:Skeleton3D,chain:Vector3i,goal:Vector3) -> void:
 	var bend_plane:=u-axis*u.dot(axis)
 	if bend_plane.length_squared()<0.0000001:
 		return
+	# Use the character's forward direction as a knee pole, not the
+	# original outward knee angle. Retain the original degree of flexion.
+	if is_instance_valid(forward_reference):
+		var forward:Vector3=-forward_reference.global_transform.basis.z
+		var pole:Vector3=sk.global_transform.basis.inverse()*forward
+		pole-=axis*pole.dot(axis)
+		if pole.length_squared()>0.000001:
+			var corrected:=bend_plane.normalized().lerp(pole.normalized(),0.72)
+			if corrected.length_squared()>0.000001:
+				bend_plane=corrected.normalized()
 	var new_knee:=thigh.origin+axis*along+bend_plane.normalized()*sqrt(maxf(0.0,upper_len*upper_len-along*along))
 	var new_foot:=thigh.origin+axis*dist
 	var thigh_delta:=Basis(Quaternion(u.normalized(),(new_knee-thigh.origin).normalized()))
@@ -118,7 +130,7 @@ func align_feet(sk:Skeleton3D) -> void:
 	if authored.length_squared()>0.0001 and authored.dot(f)<0.0:
 		f=-f
 	var local_up:Vector3=(sk.global_transform.basis.inverse()*Vector3.UP).normalized()
-	var limit_yaw:=deg_to_rad(3.0)
+	var limit_yaw:=deg_to_rad(4.0)
 	for chain in chains:
 		var foot:=chain.z
 		var toe:int=toe_bones[foot]
