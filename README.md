@@ -94,3 +94,6 @@ Preserve verified MakeHuman stance and rig. Build-only GLB UV projection adds ho
 
 ## V0.2.8 — adult character
 Subtle adult face and body morphs baked on MakeHuman; short04 hairstyle, darker denim and sneakers. Lower-face UV projection for subtle stubble shadow when the geometry matches, optional denim normal detail. Maintain the same rig, foot alignment, blink and locomotion tests. No paid services. Not a photorealistic scan; visual validation on device is required.
+
+## V0.2.9 — relaxed jog
+Keep CC0 MakeHuman rig. Bake relaxed finger curl, reduce exaggerated arm swing and heel recovery, smoother body motion, match 3.05 m/s jog to nominal clip, vector acceleration and braking on direction changes. Preserve gait phase on walk/run transitions. Add UV-based cloth relief and strengthen existing hair texture detail while preserving alpha. Existing facial morphs and stubble retained. All free; not motion capture or a photorealistic scan. Validate on device.
