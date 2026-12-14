@@ -28,9 +28,7 @@ func _ready() -> void:
 	add_child(collider)
 	avatar = Node3D.new()
 	add_child(avatar)
-	locomotion=Assets.person("hero_hoodie_mocap",avatar)
-	if locomotion==null:
-		locomotion=Assets.person("hero",avatar)
+	locomotion=Assets.person("hero",avatar)
 	if locomotion==null:
 		joints=Human.build(avatar,Color("526b72"))
 	floor_snap_length=0.28
@@ -48,7 +46,7 @@ func _ready() -> void:
 func turn(delta: Vector2) -> void:
 	last_manual_look=1.6
 	look_yaw -= delta.x*0.004
-	look_pitch = clampf(look_pitch-delta.y*0.0025,-0.46,0.07)
+	look_pitch = clampf(look_pitch-delta.y*0.0025,-0.30,0.10)
 
 func _physics_process(dt: float) -> void:
 	last_manual_look=maxf(0.0,last_manual_look-dt)
@@ -68,7 +66,7 @@ func _physics_process(dt: float) -> void:
 		input=input.normalized()*clampf((input.length()-0.12)/0.88,0.0,1.0)
 	var direction := Vector3(input.x,0,input.y).rotated(Vector3.UP,look_yaw)
 	var sprint := running or Input.is_physical_key_pressed(KEY_SHIFT)
-	var speed := 4.0 if sprint else 1.30
+	var speed := 3.65 if sprint else 1.30
 	var acceleration:=(5.0 if sprint else 3.4) if direction.length()>0.05 else 5.5
 	velocity.x = move_toward(velocity.x,direction.x*speed,acceleration*dt)
 	velocity.z = move_toward(velocity.z,direction.z*speed,acceleration*dt)
@@ -96,7 +94,7 @@ func _physics_process(dt: float) -> void:
 func update_camera(use_collision:=true) -> void:
 	var target:=global_position+Vector3(0,1.35,0)
 	var orbit:=Basis.from_euler(Vector3(look_pitch,look_yaw,0))
-	var desired:=target+orbit*Vector3(0.54,0.52,3.8)
+	var desired:=target+orbit*Vector3(0.42,0.28,3.6)
 	if use_collision:
 		var ray:=PhysicsRayQueryParameters3D.create(target,desired,1,[get_rid()])
 		var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
