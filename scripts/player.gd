@@ -4,7 +4,7 @@ const Assets = preload("res://scripts/urban_assets.gd")
 var locomotion: AnimationPlayer
 var move_input := Vector2.ZERO
 var look_yaw := 0.0
-var look_pitch := -0.16
+var look_pitch := -0.06
 var camera: Camera3D
 var camera_target:=Vector3.ZERO
 var camera_ready:=false
@@ -37,7 +37,7 @@ func _ready() -> void:
 		joints=Human.build(avatar,Color("526b72"))
 	floor_snap_length=0.28
 	camera = Camera3D.new()
-	camera.fov=65
+	camera.fov=60
 	camera.keep_aspect=Camera3D.KEEP_HEIGHT
 	camera.near=0.12
 	camera.far=260.0
@@ -50,7 +50,7 @@ func _ready() -> void:
 func turn(delta: Vector2) -> void:
 	last_manual_look=1.6
 	look_yaw -= delta.x*0.004
-	look_pitch = clampf(look_pitch-delta.y*0.0025,-0.30,0.10)
+	look_pitch = clampf(look_pitch-delta.y*0.0025,-0.22,0.15)
 
 func _physics_process(dt: float) -> void:
 	last_manual_look=maxf(0.0,last_manual_look-dt)
@@ -90,7 +90,7 @@ func _physics_process(dt: float) -> void:
 	var cycle_distance:=lerpf(1.13,2.24,run_blend)
 	phase=fposmod(phase+travelled/cycle_distance*TAU,TAU)
 	if locomotion!=null:
-		Assets.animate(locomotion,actual_speed,sprint)
+		Assets.animate(locomotion,actual_speed,sprint,dt)
 	else:
 		Human.gait(joints,phase,gait_blend,run_blend)
 	if global_position.y < -2.0:
@@ -99,9 +99,9 @@ func _physics_process(dt: float) -> void:
 	update_camera()
 
 func update_camera(use_collision:=true) -> void:
-	var target:=global_position+Vector3(0,1.35,0)
+	var target:=global_position+Vector3(0,1.20,0)
 	var orbit:=Basis.from_euler(Vector3(look_pitch,look_yaw,0))
-	var desired:=target+orbit*Vector3(0.42,0.28,3.6)
+	var desired:=target+orbit*Vector3(0.36,0.18,3.8)
 	if use_collision:
 		var ray:=PhysicsRayQueryParameters3D.create(target,desired,1,[get_rid()])
 		var hit:=get_world_3d().direct_space_state.intersect_ray(ray)
@@ -115,11 +115,11 @@ func update_camera(use_collision:=true) -> void:
 		if camera_target.distance_to(target)>desired.distance_to(target)+0.25:
 			camera_target=desired
 	camera.global_position=camera_target
-	camera.look_at(target+Vector3(0,0.20,0)+orbit*Vector3(0.30,0,0),Vector3.UP)
+	camera.look_at(target+Vector3(0,0.08,0)+orbit*Vector3(0.22,0,0),Vector3.UP)
 
 func recenter_camera() -> void:
 	look_yaw=avatar.rotation.y
-	look_pitch=-0.16
+	look_pitch=-0.06
 	last_manual_look=0.0
 	camera_ready=false
 
