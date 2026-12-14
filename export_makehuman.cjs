@@ -18,14 +18,16 @@ const fs = require('node:fs/promises');
     const result=await page.evaluate(async()=>{
       await window.__set('sex','male');
       await window.__set('outfit',['briefs','hoodie','jeans','shoes']);
-      await window.__set('hair','short02');
+      await window.__set('hair','short04');
       await window.__set('clothColor',{id:'hoodie',primary:'#3e4248',secondary:'#34363a'});
-      await window.__set('clothColor',{id:'jeans',primary:'#334a67'});
-      await window.__set('clothColor',{id:'shoes',primary:'#d0d2d2',secondary:'#55585e'});
+      await window.__set('clothColor',{id:'jeans',primary:'#303f53'});
+      await window.__set('clothColor',{id:'shoes',primary:'#b5b7b7',secondary:'#50545a'});
       window.__set('skin','#b98d77');
-      window.__set('hairColor','#30251f');
-      window.__set('weight',-0.10);
-      window.__set('muscle',0.10);
+      window.__set('hairColor','#332820');
+      window.__set('browColor','#423329');
+      // Subtle adult facial morphs, baked together with the original skeleton and clothing.
+      const face={age:0.16,weight:-0.20,muscle:0.22,proportions:0.28,jawWidth:0.20,chin:0.16,cheekbones:0.18,noseLength:0.09,noseWidth:-0.08,eyeSize:-0.20,lips:-0.12,forehead:-0.10};
+      for(const [key,value] of Object.entries(face)) window.__set(key,value);
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const settings=window.__exportSettings();
       if(settings.sex!=='male'||!['hoodie','jeans','shoes'].every(x=>settings.outfit.includes(x))) throw Error('outfit mismatch');
