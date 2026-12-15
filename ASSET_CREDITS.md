@@ -19,3 +19,5 @@ Candidate review (separate from gameplay): Rigged T-Pose Human Male w 50 Face Bl
 Review face V2: original local eyelid vertex displacement and micro gaze/head animation applied to the adapted Mike Alger scan; does not restore the source facial morphs.
 
 Review V2.2: local anatomical wrist and finger rotations and modest forward torso correction applied to CMU retargeting. The photographic scan is unchanged; preview only, not production foot locking.
+
+Review V2.3: source foot pitch retargeted relative to the neutral photographic shoe pose; limited dorsiflexion and sampled skinned sole grounding. Preview only, not full production foot locking.
