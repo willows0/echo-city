@@ -31,7 +31,7 @@ def validate(path):
     if len(doc.get("images",[]))<3:
         raise ValueError("missing surface textures")
     detail=doc.get("extras",{}).get("echoDetail",{})
-    if detail.get("cordPixels",0)<40 or detail.get("normalMaps",0)<1:
+    if detail.get("cordPixels",0)<40 or detail.get("normalMaps",0)<1 or detail.get("hoodGeometryVertices",0)<10:
         raise ValueError("missing hoodie detail texture")
     print("MAKEHUMAN_DETAIL_OK",detail,flush=True)
     # Use the authored in-place velocity, not a guessed stride distance.
@@ -147,6 +147,8 @@ function leftArm(rig,''')
             replace_once('armSwing: 32 * DEG, armBack: 10 * DEG, armAcross: 6 * DEG, elbow: 82 * DEG, elbowSwing: 18 * DEG',
                          'armSwing: 25 * DEG, armBack: 5 * DEG, armAcross: 3 * DEG, elbow: 76 * DEG, elbowSwing: 12 * DEG')
             print("MAKEHUMAN_RELAXED_RUN_PATCH_OK",flush=True)
+            replace_once('const ankle = [A0[0], hermite(yk, u), hermite(zk, u)];',
+                         'let ankle = [A0[0], hermite(yk, u), hermite(zk, u)]; if (window.echoCaptureSwing && P.name === "run") ankle = window.echoCaptureSwing(ctx, side, u, B, A0, A1, ankle);')
             clips.write_text(source)
             print("MAKEHUMAN_STANCE_SOURCE_PATCH_OK",flush=True)
             for p in (src/"output").iterdir():
