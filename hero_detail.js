@@ -8,7 +8,7 @@ window.echoDetailGLB=async function(buffer) {
   const bin=new Uint8Array(buffer,binStart,view.getUint32(20+jlen,true));
   const chunks=[bin];
   let length=bin.length;
-  const stats={hoodies:0,cordPixels:0,normalMaps:0,skinDetailPixels:0,denimNormals:0,foldPixels:0,hairDetail:0};
+  const stats={hoodies:0,cordPixels:0,normalMaps:0,skinDetailPixels:0,denimNormals:0,foldPixels:0,hairDetail:0,hoodGeometryVertices:0,hoodMaxDisplacement:0};
   const align=n=>(n+3)&~3;
   function accessor(id){
     const a=doc.accessors[id], b=doc.bufferViews[a.bufferView];
@@ -125,6 +125,25 @@ window.echoDetailGLB=async function(buffer) {
       nctx.putImageData(ni,0,0);
       mat.normalTexture={index:await appendTexture(nc,old,'Echo knit relief'),scale:.62};
       pbr.roughnessFactor=.88;pbr.metallicFactor=0;
+      // Shape the folded hood itself in 3D, not just its texture. Modify only
+      // the back upper hood/sweater, along its original outward normal.
+      // Keep the original rig, skin weights, UVs and vertex count.
+      const pa=doc.accessors[prim.attributes.POSITION],pb=doc.bufferViews[pa.bufferView];
+      if(pa.componentType!==5126||pa.type!=='VEC3'||pa.sparse)throw Error('unsupported hoodie position buffer');
+      const pdv=new DataView(bin.buffer,bin.byteOffset,bin.byteLength);
+      const pstart=(pb.byteOffset||0)+(pa.byteOffset||0),pstride=pb.byteStride||12;
+      const smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+      const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+      for(let i=0;i<pos.count;i++){
+        const X=pos.at(i,0),Y=pos.at(i,1),Z=pos.at(i,2),rel=(Y-bottom)/span,ax=Math.abs(X),nz=norm.at(i,2);
+        // Fullness in the hood centre, with a tapered rim and two soft fabric folds.
+        const area=smooth(.66,.79,rel)*(1-smooth(.98,1.10,rel))*(1-smooth(.12,.22,ax))*smooth(.02,.07,-Z)*smooth(.12,.65,-nz);
+        const fold=area*(.014+.004*(.5+.5*Math.cos(44*X+15*Y)));
+        const vals=[X+fold*norm.at(i,0),Y+fold*norm.at(i,1),Z+fold*nz];
+        if(fold>.001){stats.hoodGeometryVertices++;stats.hoodMaxDisplacement=Math.max(stats.hoodMaxDisplacement,fold);}
+        vals.forEach((v,k)=>{pdv.setFloat32(pstart+i*pstride+k*4,v,true);min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);});
+      }
+      pa.min=min;pa.max=max;
       stats.hoodies++;stats.cordPixels+=cordPixels;stats.normalMaps++;
     }
   }
@@ -230,7 +249,7 @@ window.echoDetailGLB=async function(buffer) {
       seenHair.add(prim.material);stats.hairDetail++;
     }
   }
-  if(!stats.hoodies||!stats.normalMaps)throw Error('hoodie material not found');
+  if(!stats.hoodies||!stats.normalMaps||stats.hoodGeometryVertices<10)throw Error('hoodie material not found');
   const end=align(length);if(end>length)chunks.push(new Uint8Array(end-length));
   doc.buffers[0].byteLength=end;
   doc.extras=doc.extras||{};doc.extras.echoDetail=stats;
