@@ -32,7 +32,7 @@ function setMode(name){if(!model)return;mixer.stopAllAction();restore();offset.p
 // Local eye/lid animation for this pinned scan. Eye spheres have their own
 // skin weights; lid deformation is restricted to head-weighted eyelid vertices.
 // This adaptation has no source facial morphs, so do not edit the whole face.
-const faceLife={lids:[],eyes:[],headBase:null,eyeBase:new Map(),start:performance.now(),
+const faceLife={lids:[],eyes:[],headBase:null,headWorldBase:null,eyeBase:new Map(),start:performance.now(),
   nextBlink:2.6,blinkStart:-1,blinkCount:0,nextLook:0,gaze:V(),target:V(),last:0,stats:null};
 const smooth=(a,b,v)=>{const u=THREE.MathUtils.clamp((v-a)/(b-a),0,1);return u*u*(3-2*u);};
 function prepareFace(){
@@ -80,24 +80,28 @@ function prepareFace(){
 function rememberStandFace(){
   if(!bones.Head)return;
   faceLife.headBase=bones.Head.quaternion.clone();
+  wrapper.updateMatrixWorld(true);
+  faceLife.headWorldBase=wrapper.getWorldQuaternion(Q()).invert().multiply(bones.Head.getWorldQuaternion(Q()));
   for(const eye of faceLife.eyes)faceLife.eyeBase.set(eye,eye.quaternion.clone());
 }
-function updateFace(now){
+function updateFace(now,probe=false){
   if(!faceLife.stats)return;
   const t=(now-faceLife.start)/1000,dt=Math.min(.05,Math.max(0,t-faceLife.last));faceLife.last=t;
-  if(t>=faceLife.nextLook){
+  if(probe){faceLife.target.set(.035,-.035,0);faceLife.gaze.copy(faceLife.target);}
+  if(!probe&&t>=faceLife.nextLook){
     // Shared fixation target, not independent wandering eyes.
     faceLife.target.set((Math.random()-.5)*.11,-.035+(Math.random()-.5)*.05,0);
     faceLife.nextLook=t+1.6+Math.random()*2.2;
   }
   faceLife.gaze.lerp(faceLife.target,1-Math.exp(-13*dt));
-  if(faceLife.blinkStart<0&&t>=faceLife.nextBlink){faceLife.blinkStart=t;faceLife.blinkCount++;}
+  if(!probe&&faceLife.blinkStart<0&&t>=faceLife.nextBlink){faceLife.blinkStart=t;faceLife.blinkCount++;}
   let blink=0;
   if(faceLife.blinkStart>=0){
     const u=(t-faceLife.blinkStart)/.19;
     if(u>=1){faceLife.blinkStart=-1;faceLife.nextBlink=t+2.7+Math.random()*2.4;}
     else blink=smooth(0,1,u<.36?u/.36:(1-u)/.64);
   }
+  if(probe)blink=.92;
   // Soften the open expression by ~1.4 mm, then add a short local blink.
   for(const lid of faceLife.lids){
     for(const {i,upper,lower} of lid.entries){
@@ -109,6 +113,15 @@ function updateFace(now){
   }
   if(mode==='stand'&&faceLife.headBase){
     bones.Head.quaternion.copy(faceLife.headBase).multiply(Q().setFromEuler(new THREE.Euler(.012*Math.sin(t*1.1),.027*Math.sin(t*.6),.012*Math.sin(t*.85))));
+  }
+  if(mode!=='stand'&&faceLife.headWorldBase){
+    // Use the approved neutral head orientation as reference rather than
+    // inheriting the BVH neck's upward-looking rest offset.
+    wrapper.updateMatrixWorld(true);
+    const parent=bones.Head.parent.getWorldQuaternion(Q());
+    const desired=wrapper.getWorldQuaternion(Q()).multiply(faceLife.headWorldBase);
+    desired.premultiply(Q().setFromAxisAngle(V(1,0,0),.035+.018*Math.sin(t*(mode==='run'?8:4))));
+    bones.Head.quaternion.slerp(parent.invert().multiply(desired),.87);
   }
   for(const eye of faceLife.eyes){
     const base=mode==='stand'?faceLife.eyeBase.get(eye):rest.get(eye)?.q;
@@ -168,6 +181,9 @@ async function init(){
  window.reviewStats={bones:rest.size,height,standing:true,motions:[],face:faceLife.stats};
  for(const name of ['walk','run']){try{captures[name]=await capture('./'+name+'.bvh',name);document.getElementById(name).disabled=false;window.reviewStats.motions.push({name,duration:captures[name].duration});}catch(e){console.warn(name,String(e));}}
  window.reviewReady=true;
+ // Deterministic deformation probe: exercise the same updater used at runtime,
+ // without depending on random fixations or software-renderer frame timing.
+ window.reviewFaceProbe=()=>{updateFace(performance.now(),true);const result={...faceLife.stats};faceLife.stats.maxBlink=0;faceLife.stats.maxGaze=0;return result;};
 }
 for(const name of ['stand','walk','run'])document.getElementById(name).onclick=()=>setMode(name);
 document.getElementById('face').onclick=()=>view(true);document.getElementById('reset').onclick=()=>{setMode('stand');view();};
