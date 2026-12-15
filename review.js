@@ -25,7 +25,7 @@ function bounds(){wrapper.updateMatrixWorld(true);const box=new THREE.Box3();mod
 function restore(){for(const [b,r] of rest){b.position.copy(r.p);b.quaternion.copy(r.q);b.scale.copy(r.s);}wrapper.updateMatrixWorld(true);}
 function selectUI(name){for(const x of ['stand','walk','run'])document.getElementById(x).classList.toggle('selected',x===name);}
 function setMode(name){if(!model)return;mixer.stopAllAction();restore();offset.position.y=0;mode=name;selectUI(name);
- if(name==='stand'){standing.reset().play();mixer.setTime(.02);standing.paused=true;rememberStandFace();const b=bounds();offset.position.y-=b.min.y;status.textContent='Scansione · sguardo naturale';}
+ if(name==='stand'){standing.reset().play();mixer.setTime(.02);standing.paused=true;rememberStandFace();rememberFeet();const b=bounds();offset.position.y-=b.min.y;status.textContent='Scansione · sguardo naturale';}
  else {current=captures[name];start=performance.now();status.textContent=(name==='walk'?'Camminata':'Corsa')+' · motion capture, retarget sperimentale';}
 }
 
@@ -145,11 +145,12 @@ async function capture(file,name){const response=await fetch(file);if(!response.
  const delta=p('LeftFoot').sub(p('RightFoot')).dot(forward);
  return {dirs,delta,t};
  };
+ const neutral=sample(0).dirs;
  const frames=[];for(let t=.035;t<clip.duration-.025;t+=1/60)frames.push(sample(t));
  const peaks=[];for(let i=3;i<frames.length-3;i++){const v=frames[i].delta;if(v>0&&[1,2,3].every(k=>v>=frames[i-k].delta&&v>frames[i+k].delta)&&(!peaks.length||i-peaks[peaks.length-1]>19))peaks.push(i);}
  let best=null;for(let i=0;i<peaks.length-1;i++){const a=peaks[i],b=peaks[i+1],dur=frames[b].t-frames[a].t;if(dur<.45||dur>1.8||!frames.slice(a,b).some(f=>f.delta<0))continue;const score=Math.abs(dur-(name==='run'?.74:1.05));if(!best||score<best.score)best={a,b,dur,score};}
  if(!best)throw Error('No complete '+name+' cycle');
- return {frames:frames.slice(best.a,best.b+1),duration:best.dur};
+ return {frames:frames.slice(best.a,best.b+1),duration:best.dur,neutral};
 }
 // Anatomical wrist and finger adjustments on the scan's actual Mixamo skeleton.
 const motionStats={hands:0,fingers:0,leanDeg:0,maxWristDeg:0};
@@ -207,6 +208,81 @@ function correctTorso(side,forward){
  motionStats.leanDeg=THREE.MathUtils.radToDeg(Math.atan2(actual.dot(forward),actual.y));
 }
 
+// Calibrate the actual shoe orientation in the original standing pose.
+// Preserve shoe pitch relative to that pose, not the differently shaped BVH foot.
+const feet=new Map(),soleSamples=[];
+function rememberFeet(){
+ wrapper.updateMatrixWorld(true);
+ const inv=wrapper.getWorldQuaternion(Q()).invert();
+ for(const s of ['Left','Right']){
+  const foot=bones[s+'Foot'],toe=bones[s+'ToeBase'];
+  if(!foot||!toe)continue;
+  const dir=pos(toe).sub(pos(foot)).normalize().applyQuaternion(inv);
+  feet.set(s,{q:inv.clone().multiply(foot.getWorldQuaternion(Q())),toe:toe.quaternion.clone(),dir});
+ }
+}
+function prepareSoles(){
+ // The lowest shoe vertices of the pinned photographic mesh are genuine
+ // sole geometry. Sample both shoes without processing the entire skin each frame.
+ const choices={Left:[],Right:[]};
+ model.traverse(o=>{
+  if(!o.isSkinnedMesh||!/Clothes/i.test(o.name))return;
+  const p=o.geometry.getAttribute('position'),si=o.geometry.getAttribute('skinIndex'),sw=o.geometry.getAttribute('skinWeight');
+  if(!p||!si||!sw)return;
+  const names=o.skeleton.bones.map(b=>b.name.replace(/^mixamorig_?/,''));
+  for(let i=0;i<p.count;i++){
+   if(p.getY(i)>.055)continue;
+   const ids=[si.getX(i),si.getY(i),si.getZ(i),si.getW(i)],w=[sw.getX(i),sw.getY(i),sw.getZ(i),sw.getW(i)];
+   for(const s of ['Left','Right']){
+    const weight=ids.reduce((sum,id,k)=>sum+((names[id]===s+'Foot'||names[id]===s+'ToeBase')?w[k]:0),0);
+    if(weight>.5)choices[s].push({mesh:o,i,y:p.getY(i),z:p.getZ(i),x:p.getX(i)});
+   }
+  }
+ });
+ for(const s of ['Left','Right']){
+  const candidates=choices[s].sort((a,b)=>a.y-b.y);
+  if(candidates.length<12)throw Error('Missing shoe sole geometry '+s+' '+candidates.length);
+  const seen=new Set(), unique=candidates.filter(v=>{const key=[v.x,v.y,v.z].map(x=>Math.round(x*10000)).join(',');if(seen.has(key))return false;seen.add(key);return true;});
+  // Retain lowest and extremal front/back points, then evenly sample the rest.
+  const sorted=unique.slice().sort((a,b)=>a.z-b.z);
+  const sample=[...unique.slice(0,32),...sorted.slice(0,12),...sorted.slice(-12)];
+  const step=Math.max(1,Math.ceil(unique.length/100));
+  for(let i=0;i<unique.length;i+=step)sample.push(unique[i]);
+  soleSamples.push(...sample.map(v=>({...v,side:s})));
+ }
+}
+function lowestSole(){
+ let low=Infinity;const p=V();
+ for(const s of soleSamples){s.mesh.getVertexPosition(s.i,p);p.applyMatrix4(s.mesh.matrixWorld);low=Math.min(low,p.y);}
+ return low;
+}
+function correctFeet(f,i,u,phase,side,forward){
+ motionStats.feet=0;motionStats.maxToeLiftDeg=-90;motionStats.minToePitchDeg=90;
+ const wq=wrapper.getWorldQuaternion(Q());
+ for(const s of ['Left','Right']){
+  const foot=bones[s+'Foot'],toe=bones[s+'ToeBase'],ref=feet.get(s),key=s+'Foot';
+  if(!foot||!toe||!ref||!current.neutral[key]||!f[i].dirs[key]||!f[i+1].dirs[key])continue;
+  const raw=f[i].dirs[key].clone().lerp(f[i+1].dirs[key],u);
+  if(phase>.88)raw.lerp(f[0].dirs[key],(phase-.88)/.12);
+  const src0=current.neutral[key];
+  const pitch=THREE.MathUtils.radToDeg(Math.atan2(raw.y,raw.z)-Math.atan2(src0.y,src0.z));
+  const relative=THREE.MathUtils.clamp(pitch*.8,mode==='run'?-35:-28,mode==='run'?5:8);
+  const neutralQ=wq.clone().multiply(ref.q);
+  // Positive dorsiflexion points toes up; use the opposite rotation about
+  // the lateral axis. Keep the standing foot's natural toe-out and sole roll.
+  const desired=Q().setFromAxisAngle(side,-THREE.MathUtils.degToRad(relative)).multiply(neutralQ);
+  foot.quaternion.copy(foot.parent.getWorldQuaternion(Q()).invert().multiply(desired)).normalize();
+  toe.quaternion.copy(ref.toe);
+  foot.updateMatrixWorld(true);
+  const baseline=ref.dir.clone().applyQuaternion(wq);
+  const actual=pos(toe).sub(pos(foot)).normalize();
+  const measured=THREE.MathUtils.radToDeg(Math.atan2(actual.y,actual.dot(forward))-Math.atan2(baseline.y,baseline.dot(forward)));
+  motionStats.feet++;
+  motionStats.maxToeLiftDeg=Math.max(motionStats.maxToeLiftDeg,measured);
+  motionStats.minToePitchDeg=Math.min(motionStats.minToePitchDeg,measured);
+ }
+}
+
 function retarget(phase){
  restore();offset.position.y=0;wrapper.updateMatrixWorld(true);
  const f=current.frames,t=phase*(f.length-1),i=Math.min(f.length-2,Math.floor(t)),u=t-i;
@@ -220,9 +296,12 @@ function retarget(phase){
  }
  correctTorso(side,forward);
  relaxHands(side);
- // Contact approximation in the isolated preview. No claim of production foot locking.
- const footY=Math.min(pos(bones.LeftToeBase).y,pos(bones.RightToeBase).y);
- offset.position.y=floorY-footY;wrapper.updateMatrixWorld(true);
+ correctFeet(f,i,u,phase,side,forward);
+ // Ground the sampled shoe sole, not the elevated toe bone. Preview is in-place.
+ wrapper.updateMatrixWorld(true);
+ const footY=lowestSole();
+ offset.position.y=.003-footY;wrapper.updateMatrixWorld(true);
+ motionStats.soleClearance=lowestSole();
 }
 function view(face=false){controls.target.set(0,face?height*.89:height*.50,0);camera.position.set(face?.38:2.4,face?height*.91:height*.76,face?.85:3.2);controls.update();}
 async function init(){
@@ -230,15 +309,15 @@ async function init(){
  model.traverse(o=>{if(o.isBone){const name=o.name.replace(/^mixamorig_?/,'');bones[name]=o;rest.set(o,{p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()});}if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  if(!bones.Hips||!bones.LeftFoot||!bones.RightFoot||rest.size<45)throw Error('scan rig incomplete');
  mixer=new THREE.AnimationMixer(model);const clip=gltf.animations.find(x=>x.name==='Standing');if(!clip)throw Error('standing pose missing');
- prepareFace();standing=mixer.clipAction(clip);standing.setLoop(THREE.LoopOnce,1);standing.clampWhenFinished=true;setMode('stand');const box=bounds();height=box.max.y-box.min.y;
+ prepareFace();prepareSoles();standing=mixer.clipAction(clip);standing.setLoop(THREE.LoopOnce,1);standing.clampWhenFinished=true;setMode('stand');const box=bounds();height=box.max.y-box.min.y;
  if(!Number.isFinite(height)||height<1.0||height>2.5)throw Error('unexpected scan height '+height);
  floorY=Math.min(pos(bones.LeftToeBase).y,pos(bones.RightToeBase).y);
  // Face camera according to actual hip and shoulder orientation.
  const side=pos(bones.LeftUpLeg).sub(pos(bones.RightUpLeg));side.y=0;side.normalize();const forward=side.clone().cross(V(0,1,0)).normalize();wrapper.rotation.y=-Math.atan2(forward.x,forward.z);
  view();renderer.render(scene,camera);
- window.reviewStats={bones:rest.size,height,standing:true,motions:[],face:faceLife.stats};
+ window.reviewStats={bones:rest.size,height,standing:true,motions:[],face:faceLife.stats,soleSamples:soleSamples.length};
  for(const name of ['walk','run']){try{captures[name]=await capture('./'+name+'.bvh',name);document.getElementById(name).disabled=false;window.reviewStats.motions.push({name,duration:captures[name].duration});}catch(e){console.warn(name,String(e));}}
- window.reviewMotionProbe=()=>{const result=[];for(const name of ['walk','run']){if(!captures[name])continue;setMode(name);for(const phase of [.17,.42,.67,.92]){retarget(phase);result.push({mode:name,...motionStats});}}setMode('stand');return result;};
+ window.reviewMotionProbe=()=>{const result=[];for(const name of ['walk','run']){if(!captures[name])continue;setMode(name);for(const phase of Array.from({length:16},(_,i)=>i/16)){retarget(phase);result.push({mode:name,...motionStats});}}setMode('stand');return result;};
  window.reviewReady=true;
  // Deterministic deformation probe: exercise the same updater used at runtime,
  // without depending on random fixations or software-renderer frame timing.
