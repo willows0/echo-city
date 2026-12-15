@@ -17,3 +17,5 @@ V0.3.0: CMU Graphics Lab Motion Capture Database, trial 35_17 run/jog; BVH conve
 Candidate review (separate from gameplay): Rigged T-Pose Human Male w 50 Face Blendshapes by Mike Alger, CC BY 4.0, https://sketchfab.com/3d-models/rigged-t-pose-human-male-w-50-face-blendshapes-cc7e4596bcd145208a6992c757854c07 . Adapted asset files CEO.gltf, CEO.bin and MikeAlger_Texture.jpg from https://github.com/Eibriel/RobotAnomaly/tree/07509b4b98f9c0ed3fac729672ffdc6beba62d9a/objects (credit Eibriel for adaptation). Repacked GLB and kept only standing source pose; this adaptation does not include original face morphs. CMU 35_01 and 35_17 BVH conversion by Bruce Hahne, same dataset credit above, full-body experimental direction retarget in preview only.
 
 Review face V2: original local eyelid vertex displacement and micro gaze/head animation applied to the adapted Mike Alger scan; does not restore the source facial morphs.
+
+Review V2.2: local anatomical wrist and finger rotations and modest forward torso correction applied to CMU retargeting. The photographic scan is unchanged; preview only, not production foot locking.
