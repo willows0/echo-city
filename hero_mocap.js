@@ -30,8 +30,8 @@ window.echoPrepareRun=async function(){
       chest:dir('Spine','Neck1')
     };
   };
-  if(clip.duration<1.6)throw Error('CMU recording too short');
-  const samples=[];for(let t=.25;t<clip.duration-.15;t+=1/60)samples.push(get(t));
+  if(clip.duration<1.0)throw Error('CMU recording too short');
+  const samples=[];for(let t=.06;t<clip.duration-.04;t+=1/60)samples.push(get(t));
   const peaks=[];
   for(let i=3;i<samples.length-3;i++){
     const v=samples[i].leg;
