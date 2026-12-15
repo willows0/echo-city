@@ -25,9 +25,101 @@ function bounds(){wrapper.updateMatrixWorld(true);const box=new THREE.Box3();mod
 function restore(){for(const [b,r] of rest){b.position.copy(r.p);b.quaternion.copy(r.q);b.scale.copy(r.s);}wrapper.updateMatrixWorld(true);}
 function selectUI(name){for(const x of ['stand','walk','run'])document.getElementById(x).classList.toggle('selected',x===name);}
 function setMode(name){if(!model)return;mixer.stopAllAction();restore();offset.position.y=0;mode=name;selectUI(name);
- if(name==='stand'){standing.reset().play();mixer.setTime(.02);standing.paused=true;const b=bounds();offset.position.y-=b.min.y;status.textContent='Scansione · posa originale';}
+ if(name==='stand'){standing.reset().play();mixer.setTime(.02);standing.paused=true;rememberStandFace();const b=bounds();offset.position.y-=b.min.y;status.textContent='Scansione · sguardo naturale';}
  else {current=captures[name];start=performance.now();status.textContent=(name==='walk'?'Camminata':'Corsa')+' · motion capture, retarget sperimentale';}
 }
+
+// Local eye/lid animation for this pinned scan. Eye spheres have their own
+// skin weights; lid deformation is restricted to head-weighted eyelid vertices.
+// This adaptation has no source facial morphs, so do not edit the whole face.
+const faceLife={lids:[],eyes:[],headBase:null,eyeBase:new Map(),start:performance.now(),
+  nextBlink:2.6,blinkStart:-1,blinkCount:0,nextLook:0,gaze:V(),target:V(),last:0,stats:null};
+const smooth=(a,b,v)=>{const u=THREE.MathUtils.clamp((v-a)/(b-a),0,1);return u*u*(3-2*u);};
+function prepareFace(){
+  const stats={eyes:0,eyeVertices:0,lidVertices:0,blinkCount:0,maxBlink:0,maxGaze:0};
+  for(const name of ['LeftEye','RightEye'])if(bones[name])faceLife.eyes.push(bones[name]);
+  stats.eyes=faceLife.eyes.length;
+  model.traverse(o=>{
+    if(!o.isSkinnedMesh||!/Skin/i.test(o.name))return;
+    const g=o.geometry, p=g.getAttribute('position'),si=g.getAttribute('skinIndex'),sw=g.getAttribute('skinWeight');
+    if(!p||!si||!sw)return;
+    const ids=o.skeleton.bones.map(b=>b.name.replace(/^mixamorig_?/,''));
+    const head=ids.indexOf('Head');
+    if(head<0)return;
+    const centers=[];
+    for(const eye of ['RightEye','LeftEye']){
+      const id=ids.indexOf(eye),mn=V(Infinity,Infinity,Infinity),mx=V(-Infinity,-Infinity,-Infinity);let n=0;
+      for(let i=0;i<p.count;i++){
+        const w=[sw.getX(i),sw.getY(i),sw.getZ(i),sw.getW(i)],j=[si.getX(i),si.getY(i),si.getZ(i),si.getW(i)];
+        if(!j.some((v,k)=>v===id&&w[k]>.8))continue;
+        const v=V().fromBufferAttribute(p,i);mn.min(v);mx.max(v);n++;
+      }
+      if(n>50){centers.push(mn.add(mx).multiplyScalar(.5));stats.eyeVertices+=n;}
+    }
+    const original=p.array.slice(), entries=[];
+    for(let i=0;i<p.count;i++){
+      const w=[sw.getX(i),sw.getY(i),sw.getZ(i),sw.getW(i)],j=[si.getX(i),si.getY(i),si.getZ(i),si.getW(i)];
+      if(!j.some((v,k)=>v===head&&w[k]>.8))continue;
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      for(const c of centers){
+        const dx=x-c.x,dy=y-c.y,dz=z-c.z;
+        // Front-facing lids only, with feathered lateral boundaries.
+        const lateral=1-smooth(.008,.017,Math.abs(dx)),front=smooth(.008,.018,dz);
+        if(lateral*front<.015)continue;
+        const upper=smooth(-.001,.0015,dy)*(1-smooth(.0055,.014,dy))*lateral*front;
+        const lower=(1-smooth(-.004,-.001,dy))*smooth(-.015,-.007,dy)*lateral*front;
+        if(upper+lower<.01)continue;
+        entries.push({i,upper,lower});break;
+      }
+    }
+    if(entries.length){p.setUsage(THREE.DynamicDrawUsage);faceLife.lids.push({p,original,entries});stats.lidVertices+=entries.length;}
+  });
+  if(stats.eyes!==2||stats.eyeVertices<200||stats.lidVertices<80)throw Error('Local facial rig unavailable '+JSON.stringify(stats));
+  faceLife.stats=stats;
+}
+function rememberStandFace(){
+  if(!bones.Head)return;
+  faceLife.headBase=bones.Head.quaternion.clone();
+  for(const eye of faceLife.eyes)faceLife.eyeBase.set(eye,eye.quaternion.clone());
+}
+function updateFace(now){
+  if(!faceLife.stats)return;
+  const t=(now-faceLife.start)/1000,dt=Math.min(.05,Math.max(0,t-faceLife.last));faceLife.last=t;
+  if(t>=faceLife.nextLook){
+    // Shared fixation target, not independent wandering eyes.
+    faceLife.target.set((Math.random()-.5)*.11,-.035+(Math.random()-.5)*.05,0);
+    faceLife.nextLook=t+1.6+Math.random()*2.2;
+  }
+  faceLife.gaze.lerp(faceLife.target,1-Math.exp(-13*dt));
+  if(faceLife.blinkStart<0&&t>=faceLife.nextBlink){faceLife.blinkStart=t;faceLife.blinkCount++;}
+  let blink=0;
+  if(faceLife.blinkStart>=0){
+    const u=(t-faceLife.blinkStart)/.19;
+    if(u>=1){faceLife.blinkStart=-1;faceLife.nextBlink=t+2.7+Math.random()*2.4;}
+    else blink=smooth(0,1,u<.36?u/.36:(1-u)/.64);
+  }
+  // Soften the open expression by ~1.4 mm, then add a short local blink.
+  for(const lid of faceLife.lids){
+    for(const {i,upper,lower} of lid.entries){
+      const o=i*3;
+      lid.p.array[o+1]=lid.original[o+1]-(.0014+.0070*blink)*upper+(.00035+.0024*blink)*lower;
+      lid.p.array[o+2]=lid.original[o+2]+.0012*blink*(upper+lower);
+    }
+    lid.p.needsUpdate=true;
+  }
+  if(mode==='stand'&&faceLife.headBase){
+    bones.Head.quaternion.copy(faceLife.headBase).multiply(Q().setFromEuler(new THREE.Euler(.012*Math.sin(t*1.1),.027*Math.sin(t*.6),.012*Math.sin(t*.85))));
+  }
+  for(const eye of faceLife.eyes){
+    const base=mode==='stand'?faceLife.eyeBase.get(eye):rest.get(eye)?.q;
+    if(!base)continue;
+    eye.quaternion.copy(base).multiply(Q().setFromEuler(new THREE.Euler(-faceLife.gaze.y,faceLife.gaze.x,0)));
+  }
+  faceLife.stats.blinkCount=faceLife.blinkCount;
+  faceLife.stats.maxBlink=Math.max(faceLife.stats.maxBlink,blink);
+  faceLife.stats.maxGaze=Math.max(faceLife.stats.maxGaze,faceLife.gaze.length());
+}
+
 const captures={};
 async function capture(file,name){const response=await fetch(file);if(!response.ok)throw Error('capture unavailable');const {skeleton,clip}=new BVHLoader().parse(await response.text());
  const b=new Map(skeleton.bones.map(b=>[b.name,b]));const root=skeleton.bones[0];
@@ -67,17 +159,17 @@ async function init(){
  model.traverse(o=>{if(o.isBone){const name=o.name.replace(/^mixamorig_?/,'');bones[name]=o;rest.set(o,{p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()});}if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  if(!bones.Hips||!bones.LeftFoot||!bones.RightFoot||rest.size<45)throw Error('scan rig incomplete');
  mixer=new THREE.AnimationMixer(model);const clip=gltf.animations.find(x=>x.name==='Standing');if(!clip)throw Error('standing pose missing');
- standing=mixer.clipAction(clip);standing.setLoop(THREE.LoopOnce,1);standing.clampWhenFinished=true;setMode('stand');const box=bounds();height=box.max.y-box.min.y;
+ prepareFace();standing=mixer.clipAction(clip);standing.setLoop(THREE.LoopOnce,1);standing.clampWhenFinished=true;setMode('stand');const box=bounds();height=box.max.y-box.min.y;
  if(!Number.isFinite(height)||height<1.0||height>2.5)throw Error('unexpected scan height '+height);
  floorY=Math.min(pos(bones.LeftToeBase).y,pos(bones.RightToeBase).y);
  // Face camera according to actual hip and shoulder orientation.
  const side=pos(bones.LeftUpLeg).sub(pos(bones.RightUpLeg));side.y=0;side.normalize();const forward=side.clone().cross(V(0,1,0)).normalize();wrapper.rotation.y=-Math.atan2(forward.x,forward.z);
  view();renderer.render(scene,camera);
- window.reviewStats={bones:rest.size,height,standing:true,motions:[]};
+ window.reviewStats={bones:rest.size,height,standing:true,motions:[],face:faceLife.stats};
  for(const name of ['walk','run']){try{captures[name]=await capture('./'+name+'.bvh',name);document.getElementById(name).disabled=false;window.reviewStats.motions.push({name,duration:captures[name].duration});}catch(e){console.warn(name,String(e));}}
  window.reviewReady=true;
 }
 for(const name of ['stand','walk','run'])document.getElementById(name).onclick=()=>setMode(name);
 document.getElementById('face').onclick=()=>view(true);document.getElementById('reset').onclick=()=>{setMode('stand');view();};
-renderer.setAnimationLoop(()=>{if(mode!=='stand'&&current)retarget(((performance.now()-start)/1000/current.duration)%1);controls.update();renderer.render(scene,camera);});
+renderer.setAnimationLoop(()=>{if(mode!=='stand'&&current)retarget(((performance.now()-start)/1000/current.duration)%1);updateFace(performance.now());controls.update();renderer.render(scene,camera);});
 init().catch(e=>{status.textContent='Anteprima non disponibile: '+e.message;console.error(e);});
