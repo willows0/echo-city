@@ -35,7 +35,7 @@ const fs = require('node:fs/promises');
       if(settings.sex!=='male'||!['hoodie','jeans','shoes'].every(x=>settings.outfit.includes(x))) throw Error('outfit mismatch');
       const buf=await window.__export({shape:'baked',pose:'rest',animations:['idle','walk','run'],fps:60,textureSize:2048,removeHiddenSkin:true,dynamicMorphs:true,merge:false});
       const detailed=await window.echoDetailGLB(buf);
-      if(!window.echoMocapStats||window.echoMocapStats.applied<20)throw Error('CMU motion was not applied');
+      if(!window.echoMocapStats||window.echoMocapStats.applied<20||window.echoMocapStats.swingSamples<20)throw Error('CMU motion was not applied');
       detailed.stats.mocap=window.echoMocapStats;
       const bytes=new Uint8Array(detailed.buffer);
       let binary='';
