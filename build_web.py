@@ -64,4 +64,6 @@ with tempfile.TemporaryDirectory() as td:
     for name in ("index.html", "index.wasm", "index.pck", "index.js"):
         if not (out / name).is_file():
             raise SystemExit("Missing export: " + name)
+    # Publish a separate candidate review without changing the playable protagonist.
+    subprocess.run([sys.executable, str(ROOT / "scan_preview.py")], check=True)
     print("Echo City Web export complete", flush=True)
