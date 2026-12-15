@@ -25,6 +25,8 @@ window.echoPrepareRun=async function(){
     return {
       t,leg:position('LeftFoot').sub(position('RightFoot')).dot(forward),
       root:origin.toArray(),
+      leftAnkle:project(position('LeftFoot').sub(left)),rightAnkle:project(position('RightFoot').sub(right)),
+      legLength:(position('LeftUpLeg').distanceTo(position('LeftLeg'))+position('LeftLeg').distanceTo(position('LeftFoot'))+position('RightUpLeg').distanceTo(position('RightLeg'))+position('RightLeg').distanceTo(position('RightFoot')))/2,
       leftUpperArm:dir('LeftArm','LeftForeArm'),leftLowerArm:dir('LeftForeArm','LeftHand'),
       rightUpperArm:dir('RightArm','RightForeArm'),rightLowerArm:dir('RightForeArm','RightHand'),
       chest:dir('Spine','Neck1')
@@ -59,6 +61,33 @@ window.echoPrepareRun=async function(){
     if(phase>.88)v.lerp(V(...cycle[0][name]),(phase-.88)/.12);
     return v.normalize();
   }
+  const sourceLeg=cycle.reduce((sum,s)=>sum+s.legLength,0)/cycle.length;
+  if(!Number.isFinite(sourceLeg)||sourceLeg<=0)throw Error('invalid capture leg length');
+  const rawAnkle=(side,phase)=>{
+    const p=((phase%1)+1)%1;
+    const t=p*(cycle.length-1),i=Math.floor(t),u=t-i;
+    const v=V(...cycle[i][side+'Ankle']).lerp(V(...cycle[Math.min(i+1,cycle.length-1)][side+'Ankle']),u);
+    if(p>.88)v.lerp(V(...cycle[0][side+'Ankle']),(p-.88)/.12);
+    return v;
+  };
+  let swingSamples=0;
+  // Real recorded ankle trajectory during flight. Blend the residual relative to
+  // its endpoints into the fitted IK path, leaving toe-off/landing and stance intact.
+  window.echoCaptureSwing=function(ctx,side,u,B,A0,A1,ankle){
+    const shift=side==='right'?.5:0, start=B-shift,end=1-shift;
+    const raw=rawAnkle(side,start+(1-B)*u);
+    const linear=rawAnkle(side,start).lerp(rawAnkle(side,end),u);
+    const r=raw.sub(linear).multiplyScalar(ctx.legLength/sourceLeg);
+    const base=V(...A0).lerp(V(...A1),u);
+    const fade=Math.sin(Math.PI*u)**2;
+    const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+    const weight=.65*fade;
+    const result=ankle.slice();
+    result[1]=Math.max(Math.min(A0[1],A1[1]),ankle[1]+clamp(base.y+r.y-ankle[1],-.09,.09)*weight);
+    result[2]=ankle[2]+clamp(base.z+r.z-ankle[2],-.11,.11)*weight;
+    swingSamples++;
+    return result;
+  };
   let applied=0;
   window.echoMocapPose=function(pose,rig,phase){
     let local={...pose.joints};
@@ -70,14 +99,14 @@ window.echoPrepareRun=async function(){
       const delta=new THREE.Quaternion().setFromUnitVectors(current,desired);
       // Limit corrective rotation and keep lower body and finger poses unchanged.
       const angle=delta.angleTo(new THREE.Quaternion());
-      const amount=(name==='chest'?.13:.55)*Math.min(1,.70/Math.max(angle,.001));
+      const amount=(name==='chest'?.22:.78)*Math.min(1,.70/Math.max(angle,.001));
       const corrected=new THREE.Quaternion().slerp(delta,amount).multiply(old);
       const updated={...world,[name]:corrected.toArray()};
       // Reconstruct just this joint; descendants inherit its corrected rotation normally.
       local[name]=worldToPose(updated)[name];
     }
     applied++;
-    window.echoMocapStats={source:'CMU 35_17',duration:dur,frames:cycle.length,applied};
+    window.echoMocapStats={source:'CMU 35_17',duration:dur,frames:cycle.length,applied,swingSamples};
     return {...pose,joints:local};
   };
   return {source:'CMU 35_17',duration:dur,frames:cycle.length};
