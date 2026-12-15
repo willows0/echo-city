@@ -17,12 +17,12 @@ new ResizeObserver(resize).observe(stage);resize();
 const wrapper=new THREE.Group(), offset=new THREE.Group();wrapper.add(offset);scene.add(wrapper);
 const keys={hips:'Hips',spine:'Spine',chest:'Spine1',upperChest:'Spine2',neck:'Neck',head:'Head'};
 for(const side of ['Left','Right'])for(const n of ['Shoulder','Arm','ForeArm','Hand','UpLeg','Leg','Foot','ToeBase'])keys[side+n]=side+n;
-const pair=[['Spine','Spine1','Spine','Spine'],['Spine1','Spine2','Spine','Spine1'],['Spine2','Neck','Spine1','Neck1'],['Neck','Head','Neck1','Head']];
+const pair=[['Spine','Spine1','LowerBack','Spine'],['Spine1','Spine2','Spine','Spine1'],['Spine2','Neck','Spine1','Neck1'],['Neck','Head','Neck1','Head']];
 for(const s of ['Left','Right'])for(const [a,b] of [['Shoulder','Arm'],['Arm','ForeArm'],['ForeArm','Hand'],['UpLeg','Leg'],['Leg','Foot'],['Foot','ToeBase']])pair.push([s+a,s+b,s+a,s+b]);
 let model, bones={}, rest=new Map(), mixer, standing, mode='stand', current=null, start=0, floorY=0, height=1.78;
 const pos=b=>b.getWorldPosition(V());
-function bounds(){model.updateMatrixWorld(true);const box=new THREE.Box3();model.traverse(o=>{if(o.isSkinnedMesh){o.computeBoundingBox();box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld));}else if(o.isMesh){o.geometry.computeBoundingBox();box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));}});return box;}
-function restore(){for(const [b,r] of rest){b.position.copy(r.p);b.quaternion.copy(r.q);b.scale.copy(r.s);}model.updateMatrixWorld(true);}
+function bounds(){wrapper.updateMatrixWorld(true);const box=new THREE.Box3();model.traverse(o=>{if(o.isSkinnedMesh){o.computeBoundingBox();box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld));}else if(o.isMesh){o.geometry.computeBoundingBox();box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));}});return box;}
+function restore(){for(const [b,r] of rest){b.position.copy(r.p);b.quaternion.copy(r.q);b.scale.copy(r.s);}wrapper.updateMatrixWorld(true);}
 function selectUI(name){for(const x of ['stand','walk','run'])document.getElementById(x).classList.toggle('selected',x===name);}
 function setMode(name){if(!model)return;mixer.stopAllAction();restore();offset.position.y=0;mode=name;selectUI(name);
  if(name==='stand'){standing.reset().play();mixer.setTime(.02);standing.paused=true;const b=bounds();offset.position.y-=b.min.y;status.textContent='Scansione · posa originale';}
@@ -47,7 +47,7 @@ async function capture(file,name){const response=await fetch(file);if(!response.
  return {frames:frames.slice(best.a,best.b+1),duration:best.dur};
 }
 function retarget(phase){
- restore();offset.position.y=0;model.updateMatrixWorld(true);
+ restore();offset.position.y=0;wrapper.updateMatrixWorld(true);
  const f=current.frames,t=phase*(f.length-1),i=Math.min(f.length-2,Math.floor(t)),u=t-i;
  const side=pos(bones.LeftUpLeg).sub(pos(bones.RightUpLeg));side.y=0;side.normalize();const forward=side.clone().cross(V(0,1,0)).normalize();
  for(const [a,c] of pair){const bone=bones[a],child=bones[c],d0=f[i].dirs[a],d1=f[i+1].dirs[a];if(!bone||!child||!d0||!d1)continue;
@@ -59,7 +59,7 @@ function retarget(phase){
  }
  // Contact approximation in the isolated preview. No claim of production foot locking.
  const footY=Math.min(pos(bones.LeftToeBase).y,pos(bones.RightToeBase).y);
- offset.position.y=floorY-footY;model.updateMatrixWorld(true);
+ offset.position.y=floorY-footY;wrapper.updateMatrixWorld(true);
 }
 function view(face=false){controls.target.set(0,face?height*.89:height*.50,0);camera.position.set(face?.38:2.4,face?height*.91:height*.76,face?.85:3.2);controls.update();}
 async function init(){
