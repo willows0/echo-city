@@ -100,3 +100,6 @@ Keep CC0 MakeHuman rig. Bake relaxed finger curl, reduce exaggerated arm swing a
 
 ## V0.3.0 — hybrid motion capture
 Build-time CMU 35_17 run recording, converted by Bruce Hahne, pinned source. Derive a periodic cycle and blend recorded upper arm/forearm/chest directions into the existing fitted MakeHuman run clip. Lower-body foot-contact IK remains procedural. No full-body capture or scan claim. Darker hoodie and back-hood UV relief/seam detail. Build requires real capture samples to be applied and the previous Godot tests to pass. Visual validation still required; no paid services.
+
+## V0.3.1 — captured swing and hood geometry
+Blend CMU recorded relative ankle trajectory into the airborne running phase (up to 65% residual, tapered at both contacts), preserving fitted stance IK and toe-off. Stronger recorded upper body blend. Add real outward geometry displacement to folded hood, up to 18 mm, retaining rig and texture UVs; require altered vertices and captured swing sample count before build. Existing face/hair remain MakeHuman assets, not a photorealistic scan. No paid services. Visual quality remains unverified.
