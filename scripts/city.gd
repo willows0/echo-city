@@ -567,7 +567,7 @@ func _process(dt:float) -> void:
 	sun.rotation_degrees=Vector3(-maxf(10.0,daylight*75.0),35.0+(day_time-12.0)*12.0,0)
 	env.ambient_light_energy=0.40+daylight*0.40
 	env.background_color=Color("26394f").lerp(Color("a9c1d5"),daylight)
-	clock_label.text="%02d:%02d · Aurora · 0.3.0" % [int(day_time),int(fmod(day_time,1.0)*60)]
+	clock_label.text="%02d:%02d · Aurora · 0.3.1" % [int(day_time),int(fmod(day_time,1.0)*60)]
 
 func _unhandled_input(event:InputEvent) -> void:
 	if modal:
