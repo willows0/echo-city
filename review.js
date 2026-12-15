@@ -151,6 +151,62 @@ async function capture(file,name){const response=await fetch(file);if(!response.
  if(!best)throw Error('No complete '+name+' cycle');
  return {frames:frames.slice(best.a,best.b+1),duration:best.dur};
 }
+// Anatomical wrist and finger adjustments on the scan's actual Mixamo skeleton.
+const motionStats={hands:0,fingers:0,leanDeg:0,maxWristDeg:0};
+function rotateWorld(b,delta){
+ const world=b.getWorldQuaternion(Q());
+ b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(delta).multiply(world)).normalize();
+ b.updateMatrixWorld(true);
+}
+function handFrame(s){
+ const hand=bones[s+'Hand'],index=bones[s+'HandIndex1'],pinky=bones[s+'HandPinky1'],middle=bones[s+'HandMiddle1'];
+ if(!hand||!index||!pinky||!middle)return null;
+ const along=pos(middle).sub(pos(hand)).normalize();
+ const across=pos(index).sub(pos(pinky)).normalize();
+ const palm=along.clone().cross(across).normalize().multiplyScalar(s==='Left'?1:-1);
+ return {hand,along,palm};
+}
+function relaxHands(side){
+ motionStats.hands=0;motionStats.fingers=0;motionStats.maxWristDeg=0;
+ for(const s of ['Left','Right']){
+  let frame=handFrame(s);if(!frame)continue;
+  const inward=side.clone().multiplyScalar(s==='Left'?-1:1);
+  const desired=inward.addScaledVector(frame.along,-inward.dot(frame.along));
+  if(desired.lengthSq()>.04){
+   desired.normalize();
+   const angle=Math.atan2(frame.along.dot(frame.palm.clone().cross(desired)),frame.palm.dot(desired));
+   const turn=THREE.MathUtils.clamp(angle,-1.35,1.35)*.85;
+   rotateWorld(frame.hand,Q().setFromAxisAngle(frame.along,turn));
+   motionStats.maxWristDeg=Math.max(motionStats.maxWristDeg,Math.abs(THREE.MathUtils.radToDeg(turn)));
+  }
+  frame=handFrame(s);motionStats.hands++;
+  const angles=mode==='run'?[24,34,14]:[9,15,7];
+  for(const name of ['Index','Middle','Ring','Pinky']){
+   for(let j=1;j<=3;j++){
+    const bone=bones[s+'Hand'+name+j],child=bones[s+'Hand'+name+(j+1)];
+    if(!bone||!child)continue;
+    const dir=pos(child).sub(pos(bone)).normalize();
+    const axis=dir.clone().cross(frame.palm);
+    if(axis.lengthSq()<.0001)continue;
+    const scale=name==='Index'?.85:name==='Pinky'?1.1:1;
+    rotateWorld(bone,Q().setFromAxisAngle(axis.normalize(),THREE.MathUtils.degToRad(angles[j-1]*scale)));
+    motionStats.fingers++;
+   }
+  }
+ }
+}
+function correctTorso(side,forward){
+ const lower=bones.Spine,neck=bones.Neck;
+ if(!lower||!neck)return;
+ const direction=pos(neck).sub(pos(lower)).normalize();
+ const angle=Math.atan2(direction.dot(forward),direction.y);
+ const target=THREE.MathUtils.degToRad(mode==='run'?8:2.5);
+ const delta=THREE.MathUtils.clamp(target-angle,-.28,.28);
+ rotateWorld(lower,Q().setFromAxisAngle(side,delta));
+ const actual=pos(neck).sub(pos(lower)).normalize();
+ motionStats.leanDeg=THREE.MathUtils.radToDeg(Math.atan2(actual.dot(forward),actual.y));
+}
+
 function retarget(phase){
  restore();offset.position.y=0;wrapper.updateMatrixWorld(true);
  const f=current.frames,t=phase*(f.length-1),i=Math.min(f.length-2,Math.floor(t)),u=t-i;
@@ -162,6 +218,8 @@ function retarget(phase){
    const delta=Q().setFromUnitVectors(now,desired),world=bone.getWorldQuaternion(Q());const parent=bone.parent.getWorldQuaternion(Q()).invert();
    bone.quaternion.copy(parent.multiply(delta.multiply(world)));bone.updateMatrixWorld(true);
  }
+ correctTorso(side,forward);
+ relaxHands(side);
  // Contact approximation in the isolated preview. No claim of production foot locking.
  const footY=Math.min(pos(bones.LeftToeBase).y,pos(bones.RightToeBase).y);
  offset.position.y=floorY-footY;wrapper.updateMatrixWorld(true);
@@ -180,6 +238,7 @@ async function init(){
  view();renderer.render(scene,camera);
  window.reviewStats={bones:rest.size,height,standing:true,motions:[],face:faceLife.stats};
  for(const name of ['walk','run']){try{captures[name]=await capture('./'+name+'.bvh',name);document.getElementById(name).disabled=false;window.reviewStats.motions.push({name,duration:captures[name].duration});}catch(e){console.warn(name,String(e));}}
+ window.reviewMotionProbe=()=>{const result=[];for(const name of ['walk','run']){if(!captures[name])continue;setMode(name);for(const phase of [.17,.42,.67,.92]){retarget(phase);result.push({mode:name,...motionStats});}}setMode('stand');return result;};
  window.reviewReady=true;
  // Deterministic deformation probe: exercise the same updater used at runtime,
  // without depending on random fixations or software-renderer frame timing.
